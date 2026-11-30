@@ -224,8 +224,9 @@
         <p class="eyebrow mono">SERVICE STATUS · NOT SET UP</p>
         <h1>This deadhop is waiting for its settings.</h1>
         <p class="lede">
-          The service started without the settings it needs, so it is idle: no relay, no Electrum, no invoices. Answer a few questions and you get a
-          block of settings to paste into your host. Nothing you type here leaves this browser.
+          The service started without the settings it needs, so it is idle: no relay, no Electrum, no invoices. Answer a few questions and you get
+          {packaged ? `the values to enter in ${PLATFORM_LABELS[packaged]}'s settings for this app` : 'a block of settings to paste into your host'}. Nothing you
+          type here leaves this browser.
         </p>
         <div class="card">
           <h2>What the service reported</h2>
@@ -582,6 +583,31 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2.5rem;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    margin: 1.5rem 0;
+  }
+  .fields dt {
+    font-size: 0.8rem;
+    opacity: 0.75;
+    margin-top: 0.75rem;
+  }
+  .fields dd {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    margin: 0;
+  }
+  .fields dd code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
   }
   .step {
     flex: 999 1 34rem;

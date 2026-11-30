@@ -266,8 +266,8 @@ export const PLATFORM_SETTINGS = ['DEADHOP_XPUB', 'DEADHOP_ADMINS', 'DEADHOP_PUB
 /** Where the operator enters them, step by step. */
 export const PLATFORM_HINTS: Record<Platform, string[]> = {
   umbrel: [
-    'In umbrelOS, right-click the deadhop payments icon and open Settings.',
-    'Under Environment, fill in each field below with its value, then save. umbrelOS restarts the app.',
+    'In umbrelOS, right-click the deadhop payments icon, open Settings, then Advanced, then Environment variables.',
+    'Fill in each field below with its value, then save. umbrelOS restarts the app.',
     'Reload this page: it shows the sign-in once the service is serving.',
   ],
   startos: [
