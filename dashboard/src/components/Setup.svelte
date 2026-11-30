@@ -12,6 +12,8 @@
     FORMAT_HINTS,
     FORMAT_LABELS,
     NETWORKS,
+    PLATFORM_HINTS,
+    PLATFORM_LABELS,
     accountKeyError,
     addOperator,
     electrumError,
@@ -21,12 +23,14 @@
     isLocal,
     isRelay,
     isTls,
+    platformFields,
     problems,
     render,
     settings,
     type Answers,
     type Format,
     type Network,
+    type Platform,
     type SetupStatus,
   } from '../lib/setup';
 
@@ -38,8 +42,11 @@
     copy = (text: string) => navigator.clipboard.writeText(text),
     download = saveFile,
     host = location.host,
+    platform,
   }: {
     status: SetupStatus;
+    /** The node platform running the service as a packaged app, if any. */
+    platform?: Platform;
     defaultRelays?: string[];
     extension?: () => Nip07 | undefined;
     passkey?: Pick<typeof passkeys, 'support' | 'createPasskey' | 'usePasskey'>;
@@ -47,6 +54,9 @@
     download?: (name: string, text: string) => void;
     host?: string;
   } = $props();
+  // A packaged app's platform sets the network and the Electrum server and
+  // takes the settings in its own form; it runs no wallet service.
+  const packaged = untrack(() => platform);
 
   function saveFile(name: string, text: string) {
     const a = document.createElement('a');
@@ -64,9 +74,11 @@
   // props (there are none: the page reloads) would not reset them.
   const initial = untrack(() => ({ status, relays: defaultRelays }));
   const serviceWallet = found(initial.status, 'DEADHOP_XPUB');
+  const electrumGiven = found(initial.status, 'DEADHOP_ELECTRUM');
   let step = $state(0);
   let a = $state<Answers>({
     network: initial.status.network,
+    electrumGiven,
     wallet: serviceWallet ? 'service' : 'own',
     xpub: '',
     electrum: '',
@@ -101,6 +113,7 @@
   const stepTodo = (n: number) => todo.filter((p) => p.step === n);
   const pairs = $derived(settings(answers));
   const block = $derived(render(pairs, format));
+  const form = $derived(platformFields(pairs));
   const keyError = $derived(a.wallet === 'own' && a.xpub.trim() !== '' ? accountKeyError(a.xpub, a.network) : '');
   const address = $derived(a.wallet === 'own' && a.xpub.trim() !== '' && keyError === '' ? firstAddress(a.xpub, a.network) : '');
   const chainError = $derived(a.electrum.trim() === '' ? '' : electrumError(a.electrum));
@@ -226,7 +239,7 @@
         </div>
         <div class="row">
           <button class="primary" onclick={() => go(1)}>Start setup</button>
-          <span class="muted">About 5 minutes. Have your Electrum server address ready.</span>
+          <span class="muted">{electrumGiven ? 'About 5 minutes.' : 'About 5 minutes. Have your Electrum server address ready.'}</span>
         </div>
         <p class="muted foot">
           Already have your settings? Set them on the host and restart the service; this page turns into the sign-in once it is serving. Its log lists
@@ -238,6 +251,9 @@
         <section class="step">
           {#if step === 1}
             <h1>Network and wallet</h1>
+            {#if packaged}
+              <p class="lede">{`Network: ${NETWORK_LABELS[a.network]}, as ${PLATFORM_LABELS[packaged]} runs it.`}</p>
+            {:else}
             <fieldset>
               <legend>Bitcoin network</legend>
               <div class="choices">
@@ -246,8 +262,10 @@
                 {/each}
               </div>
             </fieldset>
+            {/if}
             <fieldset>
               <legend>Where payments land</legend>
+              {#if !packaged}
               <label class={a.wallet === 'service' ? 'choice big on' : 'choice big'}>
                 <input type="radio" name="wallet" value="service" bind:group={a.wallet} disabled={!serviceWallet} />
                 <span>
@@ -260,6 +278,7 @@
                   {/if}
                 </span>
               </label>
+              {/if}
               <label class={a.wallet === 'own' ? 'choice big on' : 'choice big'}>
                 <input type="radio" name="wallet" value="own" bind:group={a.wallet} />
                 <span>
@@ -275,6 +294,9 @@
             </fieldset>
           {:else if step === 2}
             <h1>Chain backend</h1>
+            {#if electrumGiven}
+            <p class="lede">The service already has its Electrum server: the host set it. Nothing to do here.</p>
+            {:else}
             <p class="lede">The Electrum server deadhop asks about your addresses. Run your own (Fulcrum, electrs) so nobody else learns which addresses are yours.</p>
             <label for="electrum">Electrum server</label>
             <input id="electrum" class="mono" spellcheck="false" autocomplete="off" placeholder="tls://electrum.example:50002" bind:value={a.electrum} />
@@ -294,6 +316,7 @@
             {/if}
             {#each stepTodo(2) as p (p.text)}{#if a.electrum.trim() !== '' && p.text !== chainError}<p class="error">{p.text}</p>{/if}{/each}
             <p class="muted">Checked when the service starts: a wrong network or certificate stops it with a message naming this setting.</p>
+            {/if}
           {:else if step === 3}
             <h1>Operators</h1>
             <p class="lede">The nostr keys allowed to run this service: create invoices, see the ledger, change settings. Only public keys go into the settings.</p>
@@ -348,7 +371,7 @@
                 <input type="checkbox" bind:checked={a.publicInvoicing} />
                 <span><strong>Let anyone create invoices</strong><span class="hint">Needed for a checkout on your site. Each request costs the caller proof of work; operators skip it.</span></span>
               </label>
-              {#if a.publicInvoicing}
+              {#if a.publicInvoicing && !packaged}
                 <label for="pow">Work per request</label>
                 <select id="pow" bind:value={pow}>
                   <option value="16">16 bits · instant</option>
@@ -374,8 +397,10 @@
               <summary>More: name and proxy</summary>
               <label for="name">Service name</label>
               <input id="name" placeholder="deadhop" bind:value={a.name} />
+              {#if !packaged}
               <label for="proxy">SOCKS proxy for relays (Tor)</label>
               <input id="proxy" class="mono" placeholder="socks5h://127.0.0.1:9050" bind:value={a.proxy} />
+              {/if}
               <p class="hint">Limits, confirmations and expiry keep their defaults: change them later from the dashboard's settings.</p>
             </details>
             {#each stepTodo(4) as p (p.text)}<p class="error">{p.text}</p>{/each}
@@ -388,6 +413,17 @@
                   {#each todo as p (p.text)}<li><button class="link" onclick={() => go(p.step)}>{`${STEPS[p.step - 1]}`}</button>{`: ${p.text}`}</li>{/each}
                 </ul>
               </div>
+            {:else if packaged}
+              <ol class="next">
+                {#each PLATFORM_HINTS[packaged] as line (line)}<li>{line}</li>{/each}
+              </ol>
+              <dl class="fields" data-testid="platform-fields">
+                {#each form.fields as [k, v] (k)}
+                  <dt class="mono">{k}</dt>
+                  <dd><code class="mono">{v}</code><button class="sm" aria-label={`Copy ${k}`} onclick={() => copy(v)}>Copy</button></dd>
+                {/each}
+              </dl>
+              <p class="hint">Nothing here is a secret key. The account key is private: share it with care.</p>
             {:else}
               <div class="tabs" role="tablist" aria-label="Format">
                 {#each FORMATS as f (f)}

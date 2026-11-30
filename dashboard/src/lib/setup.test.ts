@@ -17,6 +17,9 @@ import {
   problems,
   render,
   settings,
+  PLATFORM_HINTS,
+  PLATFORM_SETTINGS,
+  platformFields,
   type Answers,
 } from './setup';
 import { PUBKEY, ADMIN_PUBKEY, STATUS, ZPUB, TPUB, XPUB, b58, withVersion } from '../test-helpers';
@@ -26,6 +29,7 @@ const VPUB = withVersion(TPUB, 0x045f1cf6);
 
 const answers = (over: Partial<Answers> = {}): Answers => ({
   network: 'bitcoin',
+  electrumGiven: false,
   wallet: 'service',
   xpub: '',
   electrum: 'tls://electrum.example:50002',
@@ -206,5 +210,28 @@ describe('formats', () => {
 
   it('name a file for each', () => {
     expect(FORMATS.map(fileName)).toEqual(['.env', 'deadhop.env', 'compose.override.yaml', 'deadhop.conf', 'deadhop.sh', 'deadhop-settings.yaml']);
+  });
+});
+
+describe('node platforms', () => {
+  it('leave out the Electrum server the host already gave', () => {
+    const a = answers({ electrumGiven: true, electrum: '', fingerprint: 'not hex' });
+    expect(problems(a)).toEqual([]);
+    expect(settings(a).map(([k]) => k)).not.toContain('DEADHOP_ELECTRUM');
+    expect(settings(a).map(([k]) => k)).not.toContain('DEADHOP_ELECTRUM_CERT_SHA256');
+  });
+
+  it('take only the settings their form offers, in its order', () => {
+    const a = answers({ wallet: 'own', xpub: ZPUB, electrumGiven: true, publicInvoicing: true, powBits: 24, name: 'Shop', proxy: 'socks5h://127.0.0.1:9050' });
+    const { fields, unsupported } = platformFields(settings(a));
+    expect(fields.map(([k]) => k)).toEqual(PLATFORM_SETTINGS);
+    expect(fields[0]).toEqual(['DEADHOP_XPUB', ZPUB]);
+    expect(unsupported).toEqual(['DEADHOP_POW_BITS', 'DEADHOP_PROXY']);
+    expect(platformFields(settings(answers({ electrumGiven: true }))).fields.map(([k]) => k)).toEqual(['DEADHOP_ADMINS', 'DEADHOP_RELAYS']);
+  });
+
+  it('say where the settings go on each platform', () => {
+    expect(PLATFORM_HINTS.umbrel.join(' ')).toContain('umbrelOS');
+    expect(PLATFORM_HINTS.startos.join(' ')).toContain('Configure');
   });
 });

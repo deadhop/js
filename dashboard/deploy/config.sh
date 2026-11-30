@@ -49,9 +49,18 @@ json="$(relay_json "${DEADHOP_DASHBOARD_RELAYS:-${DEADHOP_RELAYS:-}}")"
 [ -n "$json" ] || fail "set DEADHOP_RELAYS (or DEADHOP_DASHBOARD_RELAYS)"
 admin_json="$(relay_json "${DEADHOP_DASHBOARD_ADMIN_RELAYS:-}")"
 
+# Set by a node platform's package (Umbrel, StartOS): the setup page then
+# speaks of that platform's settings form instead of a .env file.
+platform="${DEADHOP_DASHBOARD_PLATFORM:-}"
+case "$platform" in
+  ''|umbrel|startos) ;;
+  *) fail "DEADHOP_DASHBOARD_PLATFORM is '$platform': use umbrel, startos or leave it unset" ;;
+esac
+
 extra=""
 [ -z "$admin" ] || extra="$extra,\"adminPubkey\":\"$admin\""
 [ -z "$admin_json" ] || extra="$extra,\"adminRelays\":[$admin_json]"
+[ -z "$platform" ] || extra="$extra,\"platform\":\"$platform\""
 
 mkdir -p /tmp/deadhop
 printf '{"serverPubkey":"%s","relays":[%s]%s}\n' "$key" "$json" "$extra" > /tmp/deadhop/config.json.new

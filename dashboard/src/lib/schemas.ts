@@ -30,7 +30,7 @@ export type Info = ServiceInfo;
  * separate `adminPubkey`, on `adminRelays` when that key uses other relays
  * than the public one.
  */
-export type Config = ServiceConfig & { adminPubkey: string; adminRelays?: string[] };
+export type Config = ServiceConfig & { adminPubkey: string; adminRelays?: string[]; platform?: 'umbrel' | 'startos' };
 
 const keyField = (name: string) =>
   z.string().transform((v, ctx) => {
@@ -48,6 +48,8 @@ export const ConfigSchema = z.strictObject({
   adminPubkey: keyField('adminPubkey'),
   relays: relayList,
   adminRelays: relayList.optional(),
+  /** Set when a node platform (Umbrel, StartOS) runs the service as a packaged app. */
+  platform: z.enum(['umbrel', 'startos']).optional(),
 });
 
 /** An invoice with what only operators see. */
