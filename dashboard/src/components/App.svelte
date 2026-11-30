@@ -119,7 +119,7 @@
 
 {#if setup !== null && (config !== null || fatal !== '') && session === null && route.name !== 'pay'}
   <!-- The service waits for its settings: walk the operator through them. -->
-  <Setup status={setup} defaultRelays={config?.relays ?? []} {extension} {passkey} />
+  <Setup status={setup} defaultRelays={config?.relays ?? []} platform={config?.platform} {extension} {passkey} />
 {:else}
 <!-- The sign-in page has no header: just the form. -->
 {#if session !== null || route.name === 'pay'}
