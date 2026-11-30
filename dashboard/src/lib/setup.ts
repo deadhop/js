@@ -271,7 +271,7 @@ export const PLATFORM_HINTS: Record<Platform, string[]> = {
     'Reload this page: it shows the sign-in once the service is serving.',
   ],
   startos: [
-    'In StartOS, open deadhop payments, then Actions, then Configure.',
+    'In StartOS, open deadhop payments, then Actions & Config, then Configure (also offered as a task on its Dashboard).',
     'Fill in each field below with its value, then save, and start the service if it is stopped.',
     'Reload this page: it shows the sign-in once the service is serving.',
   ],

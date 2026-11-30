@@ -341,7 +341,7 @@ describe('Setup', () => {
       await fireEvent.submit(screen.getByPlaceholderText(/npub/).closest('form')!);
       await next();
       await next();
-      expect(screen.getByText(/then Actions, then Configure/)).toBeTruthy();
+      expect(screen.getByText(/then Actions & Config, then Configure/)).toBeTruthy();
     });
   });
 });
