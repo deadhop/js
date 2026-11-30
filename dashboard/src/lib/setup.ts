@@ -126,6 +126,8 @@ export interface Operator {
 
 export interface Answers {
   network: Network;
+  /** The host already gave the service its Electrum server (a node platform does). */
+  electrumGiven: boolean;
   /** Keep the account key the wallet service made, or give one. */
   wallet: 'service' | 'own';
   xpub: string;
@@ -156,9 +158,9 @@ export function problems(a: Answers): { step: number; text: string }[] {
     const e = a.xpub.trim() === '' ? 'Enter the account key.' : accountKeyError(a.xpub, a.network);
     if (e) out.push({ step: 1, text: e });
   }
-  const e = electrumError(a.electrum);
+  const e = a.electrumGiven ? '' : electrumError(a.electrum);
   if (e) out.push({ step: 2, text: e });
-  if (a.fingerprint.trim() !== '' && (!isTls(a.electrum) || parseFingerprint(a.fingerprint) === null))
+  if (!a.electrumGiven && a.fingerprint.trim() !== '' && (!isTls(a.electrum) || parseFingerprint(a.fingerprint) === null))
     out.push({ step: 2, text: isTls(a.electrum) ? 'The fingerprint is 64 hex characters.' : 'A fingerprint needs a tls:// server.' });
   if (a.operators.length === 0 && !a.publicInvoicing) out.push({ step: 3, text: 'Add an operator, or let anyone create invoices.' });
   if (a.relays.length === 0) out.push({ step: 4, text: 'Add a relay.' });
@@ -170,9 +172,11 @@ export function problems(a: Answers): { step: number; text: string }[] {
 export function settings(a: Answers): [string, string][] {
   const out: [string, string][] = [['DEADHOP_NETWORK', a.network]];
   if (a.wallet === 'own') out.push(['DEADHOP_XPUB', a.xpub.trim()]);
-  out.push(['DEADHOP_ELECTRUM', a.electrum.trim()]);
-  const pin = parseFingerprint(a.fingerprint);
-  if (pin !== null) out.push(['DEADHOP_ELECTRUM_CERT_SHA256', pin]);
+  if (!a.electrumGiven) {
+    out.push(['DEADHOP_ELECTRUM', a.electrum.trim()]);
+    const pin = parseFingerprint(a.fingerprint);
+    if (pin !== null) out.push(['DEADHOP_ELECTRUM_CERT_SHA256', pin]);
+  }
   if (a.operators.length > 0) out.push(['DEADHOP_ADMINS', a.operators.map((o) => o.pubkey).join(',')]);
   if (a.publicInvoicing) {
     out.push(['DEADHOP_PUBLIC_INVOICING', 'true']);
@@ -243,3 +247,44 @@ export function render(pairs: [string, string][], format: Format): string {
 /** File name for the download of `format`. */
 export const fileName = (format: Format): string =>
   ({ env: '.env', coolify: 'deadhop.env', compose: 'compose.override.yaml', systemd: 'deadhop.conf', shell: 'deadhop.sh', kubernetes: 'deadhop-settings.yaml' })[format];
+
+// ---- Node platforms ----
+
+/**
+ * Node platforms that run deadhop as a packaged app (`platform` in
+ * config.json). They set the network and the Electrum server themselves and
+ * offer a few settings in their own interface instead of a .env file.
+ */
+export const PLATFORMS = ['umbrel', 'startos'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export const PLATFORM_LABELS: Record<Platform, string> = { umbrel: 'Umbrel', startos: 'StartOS' };
+
+/** The settings the packaged app offers, in the order its form shows them. */
+export const PLATFORM_SETTINGS = ['DEADHOP_XPUB', 'DEADHOP_ADMINS', 'DEADHOP_PUBLIC_INVOICING', 'DEADHOP_RELAYS', 'DEADHOP_NAME'] as const;
+
+/** Where the operator enters them, step by step. */
+export const PLATFORM_HINTS: Record<Platform, string[]> = {
+  umbrel: [
+    'In umbrelOS, right-click the deadhop payments icon, open Settings, then Advanced, then Environment variables.',
+    'Fill in each field below with its value, then save. umbrelOS restarts the app.',
+    'Reload this page: it shows the sign-in once the service is serving.',
+  ],
+  startos: [
+    'In StartOS, open deadhop payments, then Actions & Config, then Configure (also offered as a task on its Dashboard).',
+    'Fill in each field below with its value, then save, and start the service if it is stopped.',
+    'Reload this page: it shows the sign-in once the service is serving.',
+  ],
+};
+
+/**
+ * The settings split for a platform's form: those it offers, in its order,
+ * and the names of any others the answers made, which it cannot take (the
+ * network is the platform's own and is left out).
+ */
+export function platformFields(pairs: [string, string][]): { fields: [string, string][]; unsupported: string[] } {
+  const offered: readonly string[] = PLATFORM_SETTINGS;
+  const fields = PLATFORM_SETTINGS.flatMap((name) => pairs.filter(([k]) => k === name));
+  const unsupported = pairs.map(([k]) => k).filter((k) => k !== 'DEADHOP_NETWORK' && !offered.includes(k));
+  return { fields, unsupported };
+}
