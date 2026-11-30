@@ -104,6 +104,8 @@ describe('config', () => {
     expect(ConfigSchema.safeParse({ ...ok, relays: ['https://relay.example'] }).success).toBe(false);
     expect(ConfigSchema.safeParse({ ...ok, relays: Array(9).fill(relays[0]) }).success).toBe(false);
     expect(ConfigSchema.safeParse({ ...ok, adminRelays: [] }).success).toBe(false);
+    expect(ConfigSchema.parse({ ...ok, platform: 'umbrel' }).platform).toBe('umbrel');
+    expect(ConfigSchema.safeParse({ ...ok, platform: 'synology' }).success).toBe(false);
     expect(ConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
 });

@@ -51,6 +51,7 @@ At start it writes `config.json` from the environment, and refuses to start on b
 | `DEADHOP_ADMIN_PUBKEY` | The administration key; otherwise `/public/admin.pubkey` |
 | `DEADHOP_DASHBOARD_RELAYS` | Comma-separated relays for the page; falls back to `DEADHOP_RELAYS` |
 | `DEADHOP_DASHBOARD_ADMIN_RELAYS` | Optional: the administration key's relays, if they differ |
+| `DEADHOP_DASHBOARD_PLATFORM` | Optional: `umbrel` or `startos`, set by those platforms' packages; the setup page then names that platform's settings form instead of a `.env` |
 
 It also serves `/relays.json` from the shared `/public` volume, so the page follows relay
 changes made in the dashboard. With Docker Compose, the `dashboard` service already does all

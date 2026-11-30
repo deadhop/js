@@ -295,4 +295,53 @@ describe('Setup', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:x');
     delete (window as unknown as { nostr?: unknown }).nostr;
   });
+
+  describe('on a node platform', () => {
+    const PLATFORM_STATUS: SetupStatus = {
+      ...STATUS,
+      settings: STATUS.settings.map((x) =>
+        x.name === 'DEADHOP_ELECTRUM' ? { ...x, state: 'found' } : x.name === 'DEADHOP_XPUB' ? { ...x, state: 'missing' } : x,
+      ),
+    };
+
+    it('asks only what the platform form takes and names its fields', async () => {
+      const t = show({ status: PLATFORM_STATUS, platform: 'umbrel' });
+      expect(screen.getByText('About 5 minutes.')).toBeTruthy();
+      await next();
+      expect(screen.getByText('Network: Mainnet, as Umbrel runs it.')).toBeTruthy();
+      expect(screen.queryByRole('radio', { name: /Mainnet/ })).toBeNull();
+      expect(screen.queryByText('Keep the wallet the wallet service made')).toBeNull();
+      type('Account key', ZPUB);
+      await next();
+      expect(screen.getByText(/The service already has its Electrum server/)).toBeTruthy();
+      expect(screen.queryByLabelText('Electrum server')).toBeNull();
+      await next();
+      fireEvent.input(screen.getByPlaceholderText(/npub/), { target: { value: nip19.npubEncode(PUBKEY) } });
+      await fireEvent.submit(screen.getByPlaceholderText(/npub/).closest('form')!);
+      await next();
+      await fireEvent.click(screen.getByRole('checkbox', { name: /Let anyone create invoices/ }));
+      expect(screen.queryByLabelText('Work per request')).toBeNull();
+      expect(screen.queryByLabelText('SOCKS proxy for relays (Tor)')).toBeNull();
+      await next();
+      expect(screen.queryByRole('tablist')).toBeNull();
+      expect(screen.getByText(/right-click the deadhop payments icon/)).toBeTruthy();
+      const fields = within(screen.getByTestId('platform-fields'));
+      expect(fields.getAllByRole('term').map((d) => d.textContent)).toEqual(['DEADHOP_XPUB', 'DEADHOP_ADMINS', 'DEADHOP_PUBLIC_INVOICING', 'DEADHOP_RELAYS']);
+      await fireEvent.click(screen.getByRole('button', { name: 'Copy DEADHOP_XPUB' }));
+      expect(t.copy).toHaveBeenCalledWith(ZPUB);
+    });
+
+    it('speaks of StartOS actions there', async () => {
+      show({ status: PLATFORM_STATUS, platform: 'startos' });
+      await next();
+      type('Account key', ZPUB);
+      await next();
+      await next();
+      fireEvent.input(screen.getByPlaceholderText(/npub/), { target: { value: nip19.npubEncode(PUBKEY) } });
+      await fireEvent.submit(screen.getByPlaceholderText(/npub/).closest('form')!);
+      await next();
+      await next();
+      expect(screen.getByText(/then Actions, then Configure/)).toBeTruthy();
+    });
+  });
 });
