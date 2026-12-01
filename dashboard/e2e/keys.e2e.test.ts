@@ -109,13 +109,21 @@ describe.skipIf(!existsSync(chrome) || binary === null)('two keys in a real brow
     await shot('05-relay-for-one-key', await card());
     await button(page, 'Save changes');
     await hasText(page, 'No unsaved changes.');
-    for (let i = 0; i < 40 && !(await page.$('.key-badges')); i++) {
+    // The overview's relay table names the keys each relay serves: the
+    // second one only the public key, once the restart has applied it.
+    const servesB = () =>
+      page.$$eval(
+        '.relay-columns tbody tr',
+        (rows, host) => rows.find((r) => r.textContent?.includes(host))?.querySelector('.serves > :last-child')?.textContent?.trim() ?? '',
+        new URL(RELAY_B).host,
+      );
+    for (let i = 0; i < 40 && (await servesB()) !== 'Public invoices'; i++) {
       await button(page, 'Network');
       await button(page, 'Overview');
       await new Promise((r) => setTimeout(r, 1500));
     }
-    await page.waitForSelector('.key-badges', { timeout: 5_000 });
-    await shot('06-overview-relay-badges');
+    expect(await servesB()).toBe('Public invoices');
+    await shot('06-overview-relay-serves');
     const keys = await page.$eval('.key-strips', (e) => (e as HTMLElement).innerText);
     expect(keys).toContain('Do not publish it');
     expect(keys).not.toContain(RELAY_B);
