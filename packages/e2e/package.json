@@ -7,10 +7,10 @@
     "e2e": "npm run build --workspace @deadhop/client --workspace @deadhop/react --workspace @deadhop/solid --workspace @deadhop/svelte && vitest run"
   },
   "devDependencies": {
-    "@deadhop/client": "0.1.0",
-    "@deadhop/react": "0.1.0",
-    "@deadhop/solid": "0.1.0",
-    "@deadhop/svelte": "0.1.0",
+    "@deadhop/client": "0.2.0",
+    "@deadhop/react": "0.2.0",
+    "@deadhop/solid": "0.2.0",
+    "@deadhop/svelte": "0.2.0",
     "@notemine/core": "^0.4.6",
     "@notemine/wrapper": "^0.1.7",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
