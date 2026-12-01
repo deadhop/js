@@ -1,6 +1,6 @@
 {
   "name": "@deadhop/solid",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Solid components for deadhop bitcoin payments: PayButton, InvoiceForm, Invoice and useCheckout.",
   "license": "MIT",
   "repository": {
@@ -45,7 +45,7 @@
     "lint:package": "publint && attw --pack . --profile esm-only --exclude-entrypoints styles.css"
   },
   "dependencies": {
-    "@deadhop/client": "0.1.0"
+    "@deadhop/client": "0.2.0"
   },
   "peerDependencies": {
     "solid-js": "^1.8"

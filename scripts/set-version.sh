@@ -24,7 +24,13 @@ for (const p of ['client', 'react', 'solid', 'svelte']) {
 edit('packages/e2e/package.json', (j) => {
   for (const d of Object.keys(j.devDependencies)) if (d.startsWith('@deadhop/')) j.devDependencies[d] = v;
 });
-edit('dashboard/package.json', (j) => { if (j.dependencies?.['@deadhop/client']) j.dependencies['@deadhop/client'] = v; });
+// The apps and network-ui pin @deadhop/client too: left behind, npm would
+// install the old version from the registry instead of linking this one.
+for (const f of ['dashboard/package.json', 'console/package.json', 'packages/network-ui/package.json']) {
+  edit(f, (j) => {
+    for (const deps of [j.dependencies, j.devDependencies]) if (deps?.['@deadhop/client']) deps['@deadhop/client'] = v;
+  });
+}
 JS
 (cd "$ROOT" && npm install --silent --no-audit --no-fund >/dev/null)
 echo "all packages at $V; commit, then tag v$V to publish"

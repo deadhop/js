@@ -29,7 +29,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@deadhop/client": "0.1.0",
+    "@deadhop/client": "0.2.0",
     "zod": "^4.5.4"
   },
   "peerDependencies": {
