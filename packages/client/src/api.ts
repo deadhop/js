@@ -1,8 +1,9 @@
 // Typed client for the payment service over ContextVM. Every response is
 // validated before any of it reaches the caller.
 import { Client } from '@contextvm/mcp-sdk/client';
-import { ApplesauceRelayPool, EncryptionMode, GiftWrapMode, NostrClientTransport, type NostrSigner } from '@contextvm/sdk';
+import { EncryptionMode, GiftWrapMode, NostrClientTransport, type NostrSigner } from '@contextvm/sdk';
 import type { z } from 'zod';
+import { authRelayPool } from './auth.ts';
 import { observedRelays, observedSigner, stepCounter, type ActivityListener } from './activity.ts';
 import { PowError, powSigner, type MineOptions, type Miner } from './pow.ts';
 import { InfoSchema, InvoiceSchema, type Invoice, type ServiceConfig, type ServiceInfo } from './schemas.ts';
@@ -192,14 +193,17 @@ export async function connect(signer: NostrSigner, config: ServiceConfig, option
   const emit = options.onActivity;
   const next = stepCounter();
   const signing = powSigner(signer, () => bits, options.mining, options.miner);
+  // Relays that require it get NIP-42 AUTH from the session key itself (no
+  // proof of work), so the replies addressed to it are delivered to it.
+  const relays = authRelayPool(config.relays, signer);
   const transport = new NostrClientTransport({
     signer: emit ? observedSigner(signing, emit, next) : signing,
-    relayHandler: emit ? observedRelays(new ApplesauceRelayPool(config.relays), emit, next) : config.relays,
+    relayHandler: emit ? observedRelays(relays, emit, next) : relays,
     serverPubkey: config.serverPubkey,
     encryptionMode: EncryptionMode.REQUIRED,
     // Ephemeral gift wraps (kind 21059) from the first message: relays forward
-    // them without keeping them. The payment service accepts both kinds; the
-    // lnaddr node accepts only these.
+    // them without keeping them. The payment service and the lnaddr node
+    // accept only these.
     giftWrapMode: GiftWrapMode.EPHEMERAL,
     logLevel: 'silent',
   });
