@@ -79,6 +79,10 @@ Every response from the service is validated against a strict schema: unexpected
 a payment URI that doesn't match the address and amount, or an answer about another
 invoice are rejected, never shown.
 
+A relay that asks for NIP-42 authentication (as deadhop-relay will, to deliver replies
+only to the key they are addressed to) gets an AUTH event signed by the key that makes the
+requests, and no other. Relays that never ask are used exactly as before.
+
 Components are in [`@deadhop/react`](https://www.npmjs.com/package/@deadhop/react),
 [`@deadhop/solid`](https://www.npmjs.com/package/@deadhop/solid) and
 [`@deadhop/svelte`](https://www.npmjs.com/package/@deadhop/svelte). Full guide:

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrivateKeySigner } from '@contextvm/sdk';
+import { ApplesauceRelayPool, PrivateKeySigner } from '@contextvm/sdk';
 import { ApiError, PayApi, connect, toApiError, withTimeout } from './api.ts';
 import { CTXVM_KIND, PowError } from './pow.ts';
 import { InvoiceSchema } from './schemas.ts';
@@ -141,8 +141,16 @@ describe('connect', () => {
     expect(mocks.callTool).toHaveBeenCalledWith({ name: 'get_info', arguments: {} });
     expect(mocks.clients[0].info).toMatchObject({ name: 'shop' });
 
-    const options = mocks.transports[0].options as { signer: PrivateKeySigner; relayHandler: string[]; serverPubkey: string; encryptionMode: string; giftWrapMode: string };
-    expect(options.relayHandler).toEqual(config.relays);
+    const options = mocks.transports[0].options as {
+      signer: PrivateKeySigner;
+      relayHandler: { getRelayUrls(): string[] };
+      serverPubkey: string;
+      encryptionMode: string;
+      giftWrapMode: string;
+    };
+    // A relay pool that answers NIP-42 AUTH, on the configured relays.
+    expect(options.relayHandler).toBeInstanceOf(ApplesauceRelayPool);
+    expect(options.relayHandler.getRelayUrls()).toEqual(config.relays);
     expect(options.serverPubkey).toBe(PUBKEY);
     expect(options.encryptionMode).toBe('required');
     expect(options.giftWrapMode).toBe('ephemeral');
