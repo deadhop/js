@@ -292,7 +292,7 @@ describe('connect', () => {
     // Not watched unless asked: a probe is not shown in the status bar.
     const asked = mocks.transports.map((t) => (t.options as { serverPubkey: string }).serverPubkey);
     expect(asked).toEqual([config.serverPubkey, config.adminPubkey]);
-    expect((mocks.transports[0].options as { relayHandler: string[] }).relayHandler).toEqual(config.relays);
+    expect((mocks.transports[0].options as { relayHandler: { getRelayUrls(): string[] } }).relayHandler.getRelayUrls()).toEqual(config.relays);
     expect(mocks.close).toHaveBeenCalledTimes(2);
   });
 
