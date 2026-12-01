@@ -202,8 +202,8 @@ export async function connect(signer: NostrSigner, config: ServiceConfig, option
     serverPubkey: config.serverPubkey,
     encryptionMode: EncryptionMode.REQUIRED,
     // Ephemeral gift wraps (kind 21059) from the first message: relays forward
-    // them without keeping them. The payment service accepts both kinds; the
-    // lnaddr node accepts only these.
+    // them without keeping them. The payment service and the lnaddr node
+    // accept only these.
     giftWrapMode: GiftWrapMode.EPHEMERAL,
     logLevel: 'silent',
   });
