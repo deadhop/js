@@ -11,6 +11,7 @@
   import Overview from './Overview.svelte';
   import PrivacyAudit from '@deadhop/network-ui/components/PrivacyAudit.svelte';
   import Settings from './Settings.svelte';
+  import Shield from './shield/Shield.svelte';
 
   type Tab = 'overview' | 'privacy' | 'connectivity' | 'invoices' | 'keys' | 'network' | 'settings' | 'operators' | 'maintenance';
   type NetworkView = 'routes' | 'relays';
@@ -23,6 +24,7 @@
     serverPubkey,
     adminPubkey,
     onSettingsChanged,
+    shield = false,
   }: {
     api: PayApi;
     info: Info;
@@ -31,6 +33,8 @@
     serverPubkey: string;
     adminPubkey: string;
     onSettingsChanged: () => void;
+    /** The spam shield's page is open (`#/shield`): it belongs to the Overview tab. */
+    shield?: boolean;
   } = $props();
 
   let tab = $state<Tab>('overview');
@@ -65,6 +69,8 @@
     invoiceKey = '';
     networkView = 'routes';
     tab = id;
+    // Leave the shield's page for the tab.
+    if (shield) location.hash = '#/';
   }
   const TABS: { id: Tab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
@@ -80,14 +86,17 @@
 <div class="tabbar">
   <nav class="tabs" aria-label="Operator">
     {#each TABS as t (t.id)}
-      <button aria-current={tab === t.id || (['privacy', 'connectivity'].includes(tab) && t.id === 'overview') ? 'page' : undefined} onclick={() => openTab(t.id)}>{t.label}</button>
+      {@const current = shield ? t.id === 'overview' : tab === t.id || (['privacy', 'connectivity'].includes(tab) && t.id === 'overview')}
+      <button aria-current={current ? 'page' : undefined} onclick={() => openTab(t.id)}>{t.label}</button>
     {/each}
   </nav>
 </div>
 
 <main>
 
-{#if tab === 'overview'}
+{#if shield}
+  <Shield {api} />
+{:else if tab === 'overview'}
   <Overview
     {api}
     {serverPubkey}

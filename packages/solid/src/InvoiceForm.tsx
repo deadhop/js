@@ -58,7 +58,7 @@ export function InvoiceForm(props: InvoiceFormProps): JSX.Element {
           <button type="submit" class="deadhop-create">{labels().create}</button>
         </form>
       </Show>
-      <InvoiceCard state={state()} labels={labels()} copy={props.copy} />
+      <InvoiceCard state={state()} labels={labels()} copy={props.copy} checkout={checkout} />
     </div>
   );
 }

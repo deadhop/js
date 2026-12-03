@@ -2,7 +2,7 @@
 import { createBase58check } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2.js';
 import type { SetupStatus } from './lib/setup';
-import type { InvoiceKeyInfo, InvoiceKeyList, KeyTotals } from './lib/schemas';
+import type { InvoiceKeyInfo, InvoiceKeyList, KeyTotals, ShieldSettings, ShieldStatus, ShieldView } from './lib/schemas';
 import type { AdminInvoice, I2pLookup, AuditLog, Health, Info, KeyInfo, Invoice, Metrics, PrivacyAudit, ProxyCheck, ProxyPool, RelayHistory, RelayStats, Series, Settings, SettingsView, Stats } from './lib/schemas';
 
 export const ADDRESS = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
@@ -301,3 +301,51 @@ export const STATUS: SetupStatus = {
   ],
 };
 
+
+// ---- Spam shield ----
+
+/** The shield's settings as the service ships them. */
+export function shieldSettings(over: Partial<ShieldSettings> = {}): ShieldSettings {
+  return { mode: 'auto', sensitivity: 'normal', cooldown_secs: 1800, pass_secs: 600, pass_invoices: 3, puzzles: ['characters', 'upright', 'odd', 'count'], random: true, work_bits: 24, address_pool: 0, ...over };
+}
+
+/** A calm shield (no checks), the pool off; `status` and `pool` fields override. */
+export function shieldView(status: Partial<ShieldStatus> = {}, over: Partial<Omit<ShieldView, 'status'>> = {}): ShieldView {
+  return {
+    status: {
+      state: 'calm',
+      detected: 'calm',
+      since: 1_699_990_000,
+      level: 0,
+      baseline_per_hour: 60,
+      signals: { rate_ratio: 0.8, rate_raised: false, unpaid_share: null, unpaid_raised: false, watched: 12, watch_raised: false },
+      counts: { challenged: 0, passed_puzzle: 0, passed_work: 0, wrong: 0, refused: 0 },
+      hold: null,
+      series: [],
+      ...status,
+    },
+    settings: shieldSettings(),
+    defaults: shieldSettings(),
+    pool: { size: 0, members: 0, busy: 0, retired: 0, reused: 0 },
+    ...over,
+  };
+}
+
+/** The shield up since 2023-11-14 22:13 UTC: requests 7.1 times the usual, 96% unpaid. */
+export function shieldUp(status: Partial<ShieldStatus> = {}, over: Partial<Omit<ShieldView, 'status'>> = {}): ShieldView {
+  return shieldView(
+    {
+      state: 'challenging',
+      detected: 'challenging',
+      since: 1_699_999_980,
+      signals: { rate_ratio: 7.1, rate_raised: true, unpaid_share: 0.96, unpaid_raised: true, watched: 1300, watch_raised: false },
+      counts: { challenged: 1284, passed_puzzle: 30, passed_work: 11, wrong: 7, refused: 0 },
+      series: [
+        { at: 1_699_999_200, attempts: 3, admitted: 1 },
+        { at: 1_699_999_920, attempts: 420, admitted: 2 },
+      ],
+      ...status,
+    },
+    over,
+  );
+}

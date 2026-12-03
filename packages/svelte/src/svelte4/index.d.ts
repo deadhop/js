@@ -1,6 +1,6 @@
 // Types for the Svelte 4 components (class components, as Svelte 4 expects).
 import { SvelteComponent } from 'svelte';
-import type { CheckoutEvents, CheckoutState, Deadhop, Labels } from '@deadhop/client';
+import type { ChallengeActions, CheckoutEvents, CheckoutState, Deadhop, Labels } from '@deadhop/client';
 
 export { createDeadhop, createCheckout } from '@deadhop/client';
 
@@ -31,6 +31,8 @@ export interface InvoiceCardProps {
   state: CheckoutState;
   labels: Labels;
   copy?: (text: string) => Promise<void>;
+  /** What the spam check's buttons do: the checkout from `createCheckout`. */
+  checkout?: ChallengeActions;
 }
 
 export class Invoice extends SvelteComponent<InvoiceProps> {}

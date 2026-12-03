@@ -80,6 +80,9 @@ export class Socks5 {
 export interface PoolStack {
   url: string;
   nsec: string;
+  /** The service's data directory (an `e2e-answers` build writes puzzle answers there). */
+  dataDir: string;
+  adminPubkey: string;
   proxies: Socks5[];
   stop(): Promise<void>;
 }
@@ -130,6 +133,8 @@ export async function startPoolStack(binary: string, env: Record<string, string>
   return {
     url: web.resolvedUrls!.local[0],
     nsec,
+    dataDir: join(dir, 'server'),
+    adminPubkey,
     proxies,
     async stop() {
       child.kill('SIGTERM');

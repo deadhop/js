@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrivateKeySigner } from '@contextvm/sdk';
-import { ApiError, LOOKUP_TIMEOUT_MS, PayApi, connect, probeService, toApiError, withTimeout } from './api';
+import { ApiError, LOOKUP_TIMEOUT_MS, POOL_ACK, PayApi, connect, probeService, toApiError, withTimeout } from './api';
 import { activity } from '@deadhop/network-ui/lib/activity.svelte';
 import { CTXVM_KIND, PowError } from '@deadhop/client';
-import { ADMIN_PUBKEY, PUBKEY, adminInvoice, invoiceKey, invoiceKeyList, shopKey, audit, health, i2pLookup, relayHistory, info, invoice, metrics, privacyAudit, proxyCheck, series, settingsView, stats, toolResult } from '../test-helpers';
+import { ADMIN_PUBKEY, PUBKEY, adminInvoice, invoiceKey, invoiceKeyList, shopKey, audit, health, i2pLookup, relayHistory, info, invoice, metrics, privacyAudit, proxyCheck, series, settingsView, shieldUp, shieldView, stats, toolResult } from '../test-helpers';
 
 const mocks = vi.hoisted(() => ({
   transports: [] as Array<{ options: Record<string, unknown> }>,
@@ -187,6 +187,41 @@ describe('PayApi', () => {
       ['list_invoices', { key: 'shop', with_key: true }],
       ['get_payment_series', { range: 'week', key: 'shop' }],
     ]);
+  });
+
+  it('calls the shield tools with exactly their arguments', async () => {
+    const caller = vi.fn(async () => toolResult(shieldUp()));
+    const api = new PayApi(caller);
+    expect(await api.getShield()).toEqual(shieldUp());
+    await api.updateShield({ settings: { mode: 'always', puzzles: ['odd'] } });
+    await api.updateShield({ hold: { up: false, for_secs: 3600 } });
+    await api.updateShield({ release_hold: true });
+    await api.updateAddressPool({ enabled: true, size: 20, acknowledge: POOL_ACK });
+    await api.updateAddressPool({ enabled: false });
+    expect(caller.mock.calls).toEqual([
+      ['get_shield', {}],
+      ['update_shield', { settings: { mode: 'always', puzzles: ['odd'] } }],
+      ['update_shield', { hold: { up: false, for_secs: 3600 } }],
+      ['update_shield', { release_hold: true }],
+      ['update_address_pool', { enabled: true, size: 20, acknowledge: 'addresses-are-public' }],
+      ['update_address_pool', { enabled: false }],
+    ]);
+  });
+
+  it('rejects a shield view with unexpected or malformed fields', async () => {
+    const view = shieldView();
+    const bad: unknown[] = [
+      { ...view, extra: 1 },
+      { ...view, status: { ...view.status, state: 'panicking' } },
+      { ...view, status: { ...view.status, signals: { ...view.status.signals, unpaid_share: 96 } } },
+      { ...view, status: { ...view.status, series: [{ at: 1, attempts: -1, admitted: 0 }] } },
+      { ...view, settings: { ...view.settings, puzzles: ['riddle'] } },
+      { ...view, pool: { ...view.pool, secret: 'x' } },
+    ];
+    for (const raw of bad) await expect(new PayApi(async () => toolResult(raw)).getShield()).rejects.toMatchObject({ code: 'bad_response' });
+    // Numbers are bounded by their types, not by today's policy.
+    const wide = { ...view, settings: { ...view.settings, work_bits: 40 }, status: { ...view.status, level: 30, series: Array.from({ length: 400 }, (_, i) => ({ at: i * 60, attempts: 1, admitted: 0 })) } };
+    expect((await new PayApi(async () => toolResult(wide)).getShield()).settings.work_bits).toBe(40);
   });
 
   it('rejects an invoice-key list with unexpected fields', async () => {

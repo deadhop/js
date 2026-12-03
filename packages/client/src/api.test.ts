@@ -4,6 +4,7 @@ import { ApiError, PayApi, connect, toApiError, withTimeout } from './api.ts';
 import { CTXVM_KIND, PowError } from './pow.ts';
 import { InvoiceSchema } from './schemas.ts';
 import { PUBKEY, info, invoice, toolResult } from './test-helpers.ts';
+import { CHALLENGE_TOKEN, capacityError, challenge } from '../../shared/test/challenge.ts';
 
 const mocks = vi.hoisted(() => ({
   transports: [] as Array<{ options: Record<string, unknown> }>,
@@ -108,6 +109,35 @@ describe('PayApi', () => {
       code: 'pow_failed',
       message: 'Could not compute the proof of work. (too slow)',
     });
+  });
+});
+
+describe('spam checks', () => {
+  it('carries a well-formed check on a capacity error, with the usual message', () => {
+    const e = toApiError(capacityError());
+    expect(e.code).toBe('capacity');
+    expect(e.message).toBe('The service is busy. Try again later.');
+    expect(e.challenge).toEqual(challenge());
+  });
+
+  it('ignores a malformed check, or a check on another error', () => {
+    for (const c of [null, 'x', { ...challenge(), v: 2 }, { ...challenge(), token: 'short' }, { ...challenge(), extra: 1 }]) {
+      const e = toApiError(capacityError(c));
+      expect(e.code).toBe('capacity');
+      expect(e.challenge).toBeUndefined();
+    }
+    expect(toApiError({ data: { code: 'capacity' } }).challenge).toBeUndefined();
+    expect(toApiError({ data: { code: 'rate_limited', challenge: challenge() } }).challenge).toBeUndefined();
+    expect(new ApiError('capacity')).not.toHaveProperty('challenge', expect.anything());
+  });
+
+  it('sends the answer with the same request', async () => {
+    const caller = vi.fn(async () => toolResult(invoice()));
+    const answer = { token: CHALLENGE_TOKEN, nonce: '2', answer: 'ABCDE' };
+    await new PayApi(caller).createInvoice({ amount_sat: 50_000, challenge: answer });
+    expect(caller).toHaveBeenCalledWith('create_invoice', { amount_sat: 50_000, challenge: answer });
+    const refused = new PayApi(async () => Promise.reject(capacityError()));
+    await expect(refused.createInvoice({ amount_sat: 1 })).rejects.toMatchObject({ code: 'capacity', challenge: challenge() });
   });
 });
 

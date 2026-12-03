@@ -1,9 +1,12 @@
 <script lang="ts">
   import Loading from '@deadhop/network-ui/components/Loading.svelte';
-  import type { PayApi, SettingsPatch } from '../lib/api';
+  import { POOL_ACK, type PayApi, type SettingsPatch, type ShieldPatch } from '../lib/api';
   import { ADMIN, assignmentProblem, dependents, relayKeysFor, relayKeysText, relayUsers, relaysOf, replacements, toggled } from '@deadhop/network-ui/lib/keys';
   import { i2pProxy, proxiesPatch } from '@deadhop/network-ui/lib/proxy';
-  import type { Settings, SettingsView } from '../lib/schemas';
+  import type { Settings, SettingsView, ShieldView } from '../lib/schemas';
+  import { shieldPatch, toForm, type ShieldForm } from '../lib/shield';
+  import AddressReuse from './shield/AddressReuse.svelte';
+  import ShieldSettings from './shield/ShieldSettings.svelte';
   import { proxyName, rulesProblem } from '@deadhop/network-ui/lib/routes';
   import I2pRegistries from '@deadhop/network-ui/components/I2pRegistries.svelte';
   import NetworkSection from './NetworkSection.svelte';
@@ -38,6 +41,17 @@
   let error = $state('');
   let notice = $state('');
   let busy = $state(false);
+  /** The spam shield and the address pool; null on a service without them. */
+  let shield = $state<ShieldView | null>(null);
+  let shieldForm = $state<ShieldForm | null>(null);
+  /** The address reuse dialog is open. */
+  let reusing = $state(false);
+  let reuseError = $state('');
+
+  function showShield(v: ShieldView) {
+    shield = v;
+    shieldForm = toForm(v.settings, v.defaults);
+  }
 
   function show(v: SettingsView) {
     view = v;
@@ -63,6 +77,13 @@
 
   $effect(() => {
     api.getSettings().then(show, (e: Error) => (error = e.message));
+  });
+  // Only the Settings tab has the shield; an older service has none, and its cards stay hidden.
+  $effect(() => {
+    if (section !== 'general') return;
+    Promise.resolve()
+      .then(() => api.getShield())
+      .then(showShield, () => (shield = null));
   });
 
   const isOverridden = (name: string) => view!.overridden.includes(name);
@@ -98,14 +119,30 @@
     return patch as SettingsPatch;
   }
 
+  /** The shield's changed settings, or what is wrong with them; empty without a shield. */
+  function shieldDiff(): ShieldPatch | string {
+    return shield === null ? {} : shieldPatch(shield.settings, shieldForm!);
+  }
+
   async function save() {
     const patch = diff();
     if (typeof patch === 'string') {
       error = patch;
       return;
     }
-    if (Object.keys(patch).length === 0) {
+    const guard = shieldDiff();
+    if (typeof guard === 'string') {
+      error = guard;
+      return;
+    }
+    const settingsChanged = Object.keys(patch).length > 0;
+    const shieldChanged = Object.keys(guard).length > 0;
+    if (!settingsChanged && !shieldChanged) {
       notice = 'Nothing to save.';
+      return;
+    }
+    if (!settingsChanged) {
+      await saveShield(guard, false);
       return;
     }
     if (unreachable && !confirm(`This page reaches the service through ${dashboardRelays.join(', ')}, and the administration key would no longer use any of them. This page loses access until the service goes back to its own relays (up to 10 minutes). Save anyway?`)) {
@@ -115,6 +152,60 @@
       return;
     }
     await run(() => api.updateSettings(patch), 'Saved.');
+    // The shield saves on its own; it waits for the rest, which may have failed.
+    if (shieldChanged && error === '') await saveShield(guard, true);
+  }
+
+  /** Save the shield's changes; `rest` when the other settings were just saved. */
+  async function saveShield(patch: ShieldPatch, rest: boolean) {
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      showShield(await api.updateShield({ settings: patch }));
+      notice = 'Saved.';
+    } catch (e) {
+      error = (e as Error).message;
+      if (rest) notice = 'Saved, except the spam shield.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  function discard() {
+    show(view!);
+    if (shield) showShield(shield);
+  }
+
+  async function startReuse(size: number) {
+    busy = true;
+    reuseError = '';
+    error = '';
+    notice = '';
+    try {
+      // Only the pool changes: the shield's unsaved changes stay in the form.
+      shield = await api.updateAddressPool({ enabled: true, size, acknowledge: POOL_ACK });
+      reusing = false;
+      notice = `Addresses are reused now, ${size} of them.`;
+    } catch (e) {
+      reuseError = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function stopReuse() {
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      shield = await api.updateAddressPool({ enabled: false });
+      notice = 'Every invoice gets a new address again.';
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
   }
 
   async function reset() {
@@ -175,11 +266,16 @@
     form !== null && !dashboardRelays.some((r) => relaysOf(form!.relays, form!.relay_keys, ADMIN, ids).includes(r)),
   );
 
+  /** A check with nothing to offer: the shield cannot save it. */
+  const noCheck = $derived(shieldForm !== null && shield !== null && shieldForm.mode !== 'never' && shieldForm.puzzles.length === 0 && !shieldForm.work);
+
   /** What the save bar says: a problem with the form, or how many settings would change. */
   const pending = $derived.by((): { count: number; problem: string; reconnects: boolean } => {
     const d = diff();
+    const g = shieldDiff();
     if (typeof d === 'string') return { count: 0, problem: d, reconnects: false };
-    return { count: Object.keys(d).length, problem: '', reconnects: d.relays !== undefined || d.relay_keys !== undefined || d.proxies !== undefined };
+    if (typeof g === 'string') return { count: 0, problem: g, reconnects: false };
+    return { count: Object.keys(d).length + Object.keys(g).length, problem: '', reconnects: d.relays !== undefined || d.relay_keys !== undefined || d.proxies !== undefined };
   });
 
 </script>
@@ -227,36 +323,71 @@
       <NetworkSection {api} {view} bind:form bind:error {dashboardRelays} {networkView} {confirm} {removeRelay} {useRelay} />
     {:else}
 
-      <section class="card" aria-labelledby="s-abuse">
-        <h2 id="s-abuse">Abuse protection</h2>
-        <div class="grid2">
-          <div class="field">
-            <label for="pow">Proof of work (bits){@render mark('pow_bits')}</label>
-            <input id="pow" type="number" min="0" max="64" bind:value={form.pow_bits} />
-            <p class="hint">Each extra bit doubles the cost for customers and attackers alike. 20 bits is about a second in a browser.</p>
+      <section class="abuse" aria-labelledby="s-abuse">
+        <h2 id="s-abuse" class="group-title">Abuse protection</h2>
+        {#if shield && shieldForm}
+          <ShieldSettings bind:form={shieldForm} />
+        {/if}
+
+        <section class="card" aria-labelledby="s-limits">
+          <h3 id="s-limits">Limits (the backstop)</h3>
+          <p class="hint">{shield ? 'These refuse invoices outright, for everyone. Keep them high: the shield is the first line.' : 'These refuse invoices outright, for everyone.'}</p>
+          <div class="grid2">
+            <div class="field">
+              <label for="pow">Proof of work, always (bits){@render mark('pow_bits')}</label>
+              <input id="pow" type="number" min="0" max="64" bind:value={form.pow_bits} />
+              <p class="hint">Each extra bit doubles the cost for customers and attackers alike. 20 bits is about a second in a browser.</p>
+            </div>
+            <div class="field">
+              <label for="window">Request age limit (s){@render mark('pow_window_secs')}</label>
+              <input id="window" type="number" min="30" max="3600" bind:value={form.pow_window_secs} />
+            </div>
+            <div class="field">
+              <label for="open">Addresses watched at most{@render mark('max_open_invoices')}</label>
+              <input id="open" type="number" min="1" bind:value={form.max_open_invoices} />
+            </div>
+            <div class="field">
+              <label for="daily">Invoices per day{@render mark('max_invoices_per_day')}</label>
+              <input id="daily" type="number" min="1" bind:value={form.max_invoices_per_day} />
+              <p class="hint">Bounds how many addresses the public can use up.</p>
+            </div>
+            <div class="field">
+              <label for="rate-key">Invoices / min / key{@render mark('rate_per_key_per_min')}</label>
+              <input id="rate-key" type="number" min="1" bind:value={form.rate_per_key_per_min} />
+            </div>
+            <div class="field">
+              <label for="rate-global">{shield ? 'Invoices / min before checks start' : 'Invoices / min'}{@render mark('rate_global_per_min')}</label>
+              <input id="rate-global" type="number" min="1" bind:value={form.rate_global_per_min} />
+            </div>
+            <div class="field">
+              <label for="req-global">Public requests / min{@render mark('rate_requests_per_min')}</label>
+              <input id="req-global" type="number" min="1" bind:value={form.rate_requests_per_min} />
+            </div>
+            <div class="field">
+              <label for="req-key">Public requests / min / key{@render mark('rate_requests_per_key_per_min')}</label>
+              <input id="req-key" type="number" min="1" bind:value={form.rate_requests_per_key_per_min} />
+            </div>
           </div>
-          <div class="field">
-            <label for="window">Request age limit (s){@render mark('pow_window_secs')}</label>
-            <input id="window" type="number" min="30" max="3600" bind:value={form.pow_window_secs} />
-          </div>
-          <div class="field">
-            <label for="rate-global">Public invoices / min{@render mark('rate_global_per_min')}</label>
-            <input id="rate-global" type="number" min="1" bind:value={form.rate_global_per_min} />
-          </div>
-          <div class="field">
-            <label for="rate-key">Public invoices / min / key{@render mark('rate_per_key_per_min')}</label>
-            <input id="rate-key" type="number" min="1" bind:value={form.rate_per_key_per_min} />
-          </div>
-          <div class="field">
-            <label for="req-global">Public requests / min{@render mark('rate_requests_per_min')}</label>
-            <input id="req-global" type="number" min="1" bind:value={form.rate_requests_per_min} />
-          </div>
-          <div class="field">
-            <label for="req-key">Public requests / min / key{@render mark('rate_requests_per_key_per_min')}</label>
-            <input id="req-key" type="number" min="1" bind:value={form.rate_requests_per_key_per_min} />
-          </div>
-        </div>
-        <label class="check"><input id="public" type="checkbox" bind:checked={form.public_invoicing} /> Public invoicing{@render mark('public_invoicing')}</label>
+          <label class="check"><input id="public" type="checkbox" bind:checked={form.public_invoicing} /> Public invoicing{@render mark('public_invoicing')}</label>
+        </section>
+
+        {#if shield}
+          {@const on = shield.pool.size > 0}
+          <section class="card" aria-labelledby="s-pool">
+            <div class="card-head">
+              <h3 id="s-pool">Address reuse</h3>
+              {#if on}<span class="badge fail">addresses reused</span>{/if}
+            </div>
+            {#if on}
+              <p>{`On: ${shield.pool.reused} addresses are reused.`}</p>
+              <p class="hint">{`${shield.pool.size} addresses in the pool, ${shield.pool.busy} holding an open invoice.`}</p>
+              <button type="button" class="primary" onclick={stopReuse} disabled={busy}>Stop reusing addresses</button>
+            {:else}
+              <p>Off: every invoice gets an address nobody has seen before. This is the private choice.</p>
+              <button type="button" onclick={() => ((reuseError = ''), (reusing = true))} disabled={busy}>Reuse addresses…</button>
+            {/if}
+          </section>
+        {/if}
       </section>
 
       <section class="card" aria-labelledby="s-invoices">
@@ -283,15 +414,6 @@
           <div class="field">
             <label for="max-expiry">Longest lifetime (s){@render mark('max_expiry_secs')}</label>
             <input id="max-expiry" type="number" min="60" bind:value={form.max_expiry_secs} />
-          </div>
-          <div class="field">
-            <label for="open">Open invoices cap{@render mark('max_open_invoices')}</label>
-            <input id="open" type="number" min="1" bind:value={form.max_open_invoices} />
-          </div>
-          <div class="field">
-            <label for="daily">Invoices per day cap{@render mark('max_invoices_per_day')}</label>
-            <input id="daily" type="number" min="1" bind:value={form.max_invoices_per_day} />
-            <p class="hint">Bounds how many addresses the public can use up.</p>
           </div>
           <div class="field">
             <label for="poll">Chain poll interval (s){@render mark('poll_secs')}</label>
@@ -374,11 +496,15 @@
                 : 'Saved as an override on top of the environment.'}
         </span>
         {#if view.overridden.length > 0}<span class="muted">* changed from the environment value</span>{/if}
-        <button type="button" onclick={() => show(view!)} disabled={busy || (pending.count === 0 && pending.problem === '')}>Discard</button>
-        <button class="primary" type="submit" disabled={busy}>Save changes</button>
+        <button type="button" onclick={discard} disabled={busy || (pending.count === 0 && pending.problem === '')}>Discard</button>
+        <button class="primary" type="submit" disabled={busy || noCheck}>Save changes</button>
       </div>
     </div>
   </form>
+
+  {#if reusing}
+    <AddressReuse {busy} error={reuseError} onConfirm={startReuse} onCancel={() => (reusing = false)} />
+  {/if}
 
   <dialog class="replace-relay" bind:this={replaceDialog} aria-labelledby="replace-title" oncancel={closeReplace}>
     {#if replacing}

@@ -34,6 +34,11 @@
   --warn: #a35a00;
   --ok: #1f7a4d;
   --bad: #b3261e;
+  /* Spam-shield puzzles: background, noise, secondary ink, ink. */
+  --deadhop-check-0: #ffffff;
+  --deadhop-check-1: #c4c9cc;
+  --deadhop-check-2: #6b7378;
+  --deadhop-check-3: #16191b;
   --display: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
   --mono: 'Martian Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -54,6 +59,10 @@
     --ok: #5fcf94;
     --bad: #f2776d;
     --warn: #f0a04b;
+    --deadhop-check-0: #0e1214;
+    --deadhop-check-1: #3a4246;
+    --deadhop-check-2: #9aa3a8;
+    --deadhop-check-3: #e6ebe9;
   }
 }
 * {

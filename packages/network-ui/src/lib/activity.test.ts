@@ -39,6 +39,17 @@ group('Activity', () => {
     expect(a.failure).toBeNull();
   });
 
+  it('counts a spam check as an answer, and a plain busy as a failure', async () => {
+    const a = new Activity(() => 1_000);
+    const check = Object.assign(new Error('a check is needed'), { data: { code: 'capacity', challenge: { v: 1 } } });
+    await expect(a.track('create_invoice', () => Promise.reject(check))).rejects.toBe(check);
+    expect(a.failure).toBeNull();
+    expect(a.lastAnswer).toBe(1_000);
+    const busy = Object.assign(new Error('busy'), { data: { code: 'capacity' } });
+    await expect(a.track('create_invoice', () => Promise.reject(busy))).rejects.toBe(busy);
+    expect(a.failure).not.toBeNull();
+  });
+
   it('runs a bigger piece of work under one label', async () => {
     const a = new Activity(clock().now);
     let seen: unknown = null;

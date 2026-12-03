@@ -32,7 +32,7 @@ export function PayButton({ amount, memo, expirySecs, children, client, pollMs, 
           {children ?? all.pay(amount)}
         </button>
       )}
-      <InvoiceCard state={state} labels={all} copy={copy} />
+      <InvoiceCard state={state} labels={all} copy={copy} checkout={checkout} />
     </div>
   );
 }

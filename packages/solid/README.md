@@ -41,6 +41,23 @@ The client, the other frameworks and the service: [deadhop](https://github.com/d
 Guide: [Solid](https://deadhop.run/docs/integrate-solid.html), and what every integration shares:
 [Integrate payments into your app](https://deadhop.run/docs/integrate.html).
 
+## Spam checks
+
+While a service sees invoice spam, its [spam shield](https://deadhop.run/docs/configuration.html#spam-shield)
+may ask a payer for one quick check before it makes the invoice. The components show it in
+place of the invoice, driven by the checkout's `challenge` and `working` phases: a small
+picture puzzle (type the characters, turn a picture upright, pick the two odd tiles, or
+count), a new picture on request, or "let this device do the work" for those who cannot
+see it. A passed check shows the invoice straight away; a wrong answer brings a new picture.
+Operators are never checked.
+
+The pictures are painted onto a `<canvas>` in the colours of `--deadhop-check-0` to
+`--deadhop-check-3` (background, noise, secondary ink, ink; `styles.css` sets light and
+dark defaults), and the texts are the `check*` entries of `labels`. The device work runs
+in Web Workers: under a Content-Security-Policy allow `worker-src blob:`, or it runs on the
+main thread. For a view of your own, see *Spam checks* in
+[`@deadhop/client`](https://github.com/deadhop/js/tree/main/packages/client#spam-checks).
+
 ## License
 
 MIT

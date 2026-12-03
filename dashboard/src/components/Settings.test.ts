@@ -67,7 +67,7 @@ describe('Settings', () => {
     await screen.findByText('No unsaved changes.');
     const discard = screen.getByRole('button', { name: 'Discard' }) as HTMLButtonElement;
     expect(discard.disabled).toBe(true);
-    await fireEvent.input(screen.getByLabelText('Proof of work (bits)'), { target: { value: '18' } });
+    await fireEvent.input(screen.getByLabelText('Proof of work, always (bits)'), { target: { value: '18' } });
     expect(screen.getByText('1 change')).toBeTruthy();
     expect(screen.getByText('Saved as an override on top of the environment.')).toBeTruthy();
     await fireEvent.input(screen.getByLabelText('Threshold (sats)'), { target: { value: '' } });
@@ -75,7 +75,7 @@ describe('Settings', () => {
     await fireEvent.input(screen.getByLabelText('Threshold (sats)'), { target: { value: '1000000' } });
     await fireEvent.click(discard);
     expect(screen.getByText('No unsaved changes.')).toBeTruthy();
-    expect((screen.getByLabelText('Proof of work (bits)') as HTMLInputElement).value).not.toBe('18');
+    expect((screen.getByLabelText('Proof of work, always (bits)') as HTMLInputElement).value).not.toBe('18');
   });
 
   it('says on the Network tab that saving may reconnect, and discards a new relay', async () => {
@@ -113,8 +113,8 @@ describe('Settings', () => {
     const fields: [string, string][] = [
       ['Name', 'Shop'],
       ['Request age limit (s)', '120'],
-      ['Public invoices / min', '10'],
-      ['Public invoices / min / key', '2'],
+      ['Invoices / min', '10'],
+      ['Invoices / min / key', '2'],
       ['Public requests / min', '600'],
       ['Public requests / min / key', '60'],
       ['Confirmations', '3'],
@@ -122,8 +122,8 @@ describe('Settings', () => {
       ['Largest invoice (sats)', '5000000'],
       ['Default lifetime (s)', '600'],
       ['Longest lifetime (s)', '7200'],
-      ['Open invoices cap', '50'],
-      ['Invoices per day cap', '100'],
+      ['Addresses watched at most', '50'],
+      ['Invoices per day', '100'],
       ['Chain poll interval (s)', '30'],
       ['Late payment grace (s)', '3600'],
       ['Threshold (sats)', '200000'],
@@ -172,7 +172,7 @@ describe('Settings', () => {
 
   it('sends only what changed', async () => {
     const t = general();
-    await fireEvent.input(await screen.findByLabelText('Proof of work (bits)'), { target: { value: '22' } });
+    await fireEvent.input(await screen.findByLabelText('Proof of work, always (bits)'), { target: { value: '22' } });
     await fireEvent.click(screen.getByLabelText('Public invoicing'));
     await fireEvent.click(screen.getByLabelText('Enabled'));
     await fireEvent.change(screen.getByLabelText('Method'), { target: { value: 'coinjoin' } });
@@ -187,13 +187,13 @@ describe('Settings', () => {
 
   it('says when there is nothing to save and refuses empty numbers', async () => {
     const t = general();
-    await screen.findByLabelText('Proof of work (bits)');
+    await screen.findByLabelText('Proof of work, always (bits)');
     await save();
     expect(screen.getByText('Nothing to save.')).toBeTruthy();
-    await fireEvent.input(screen.getByLabelText('Proof of work (bits)'), { target: { value: '' } });
+    await fireEvent.input(screen.getByLabelText('Proof of work, always (bits)'), { target: { value: '' } });
     await save();
     expect(screen.getByRole('alert').textContent).toBe('Fill in every number.');
-    await fireEvent.input(screen.getByLabelText('Proof of work (bits)'), { target: { value: '16' } });
+    await fireEvent.input(screen.getByLabelText('Proof of work, always (bits)'), { target: { value: '16' } });
     await fireEvent.input(screen.getByLabelText('Threshold (sats)'), { target: { value: '' } });
     await save();
     expect(screen.getByRole('alert').textContent).toBe('Fill in every number.');
@@ -498,7 +498,7 @@ describe('Settings', () => {
     const view = settingsView({ overridden: ['name', 'pow_bits'], warnings: ['weak proof of work'], restart_pending: true });
     const t = general(view);
     await screen.findByLabelText('Name *');
-    expect(screen.getByLabelText('Proof of work (bits) *')).toBeTruthy();
+    expect(screen.getByLabelText('Proof of work, always (bits) *')).toBeTruthy();
     expect(screen.getByText('weak proof of work')).toBeTruthy();
     expect(screen.getByText('Reconnecting to the relays…')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Reset to environment' }));
