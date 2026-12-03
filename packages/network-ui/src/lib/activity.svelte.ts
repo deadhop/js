@@ -62,7 +62,12 @@ export class Activity {
       this.failure = null;
       return value;
     } catch (e) {
-      this.fail(toolLabel(tool), e);
+      // A spam check is the service answering, not a failure: the page shows it.
+      const data = (e as { data?: { code?: unknown; challenge?: unknown } } | null)?.data;
+      if (data?.code === 'capacity' && data.challenge != null) {
+        this.lastAnswer = this.now();
+        this.failure = null;
+      } else this.fail(toolLabel(tool), e);
       throw e;
     } finally {
       untrack(() => (this.calls = this.calls.filter((c) => c.id !== id)));

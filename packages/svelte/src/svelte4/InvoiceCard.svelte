@@ -1,7 +1,8 @@
 <script>
   // Renders one checkout state. Shared by Invoice, InvoiceForm and PayButton.
   // Svelte 4 syntax (also runs under Svelte 5 in legacy mode).
-  import { invoiceView, progressMessage } from '@deadhop/client';
+  import { NO_CHALLENGE_ACTIONS, challengeView, invoiceView, progressMessage } from '@deadhop/client';
+  import Challenge from './Challenge.svelte';
 
   /** @type {import('@deadhop/client').CheckoutState} */
   export let state;
@@ -9,10 +10,13 @@
   export let labels;
   /** @type {(text: string) => Promise<void>} */
   export let copy = (text) => navigator.clipboard.writeText(text);
+  /** What the spam check's buttons do: the checkout. @type {import('@deadhop/client').ChallengeActions} */
+  export let checkout = NO_CHALLENGE_ACTIONS;
 
   let copied = false;
   $: view = state.invoice ? invoiceView(state.invoice, state.now) : null;
   $: progress = progressMessage(state);
+  $: check = challengeView(state, labels);
 
   async function copyAddress(address) {
     await copy(address);
@@ -20,7 +24,12 @@
   }
 </script>
 
-{#if view}
+{#if check}
+  <!-- Keyed by token: a new check starts with an empty answer. -->
+  {#key state.challenge.token}
+    <Challenge view={check} {labels} actions={checkout} />
+  {/key}
+{:else if view}
   <div class="deadhop-invoice" data-status={view.status}>
     <p class="deadhop-status" role="status">{view.statusLabel}</p>
     <p class="deadhop-amount">{view.amountBtc}</p>

@@ -2,7 +2,7 @@
   import Loading from '@deadhop/network-ui/components/Loading.svelte';
   import { poll } from '@deadhop/network-ui/lib/poll';
   import type { ControlAction, PayApi } from '../lib/api';
-  import type { AdminInvoice, Health, InvoiceKeyList, Metrics, PrivacyAudit, Range, RelayHistory, Series } from '../lib/schemas';
+  import type { AdminInvoice, Health, InvoiceKeyList, Metrics, PrivacyAudit, Range, RelayHistory, Series, ShieldView } from '../lib/schemas';
   import { cutOff, daysAgo, invoiceCount, listUrls, nowSecs, npubOf, openCount, percent, relayState, relayTone, shortNpub, totalsOf } from '../lib/invoicekeys';
   import KeyChip from './KeyChip.svelte';
   import { statusLabel } from '@deadhop/network-ui/lib/format';
@@ -11,6 +11,7 @@
   import Chart from './Chart.svelte';
   import Relays from './relays/Relays.svelte';
   import ServiceKey from './ServiceKey.svelte';
+  import ShieldCard from './shield/ShieldCard.svelte';
   import Warnings from './Warnings.svelte';
 
   let {
@@ -71,6 +72,10 @@
   let data = $state<{ health: Health; metrics: Metrics; series: Series } | null>(null);
   // A day of relay results; optional here, so a failure just leaves it out.
   let history = $state<RelayHistory | null>(null);
+  /** The spam shield and the address pool; null on a service without them. */
+  let shield = $state<ShieldView | null>(null);
+  /** Off once the first ask failed: an older service has no shield, and asking again would only show failures. */
+  let askShield = true;
   let range = $state<Range>('week');
   /** The invoice keys, with their totals of all time and of the last 30 days; optional, so a failure leaves the figures out. */
   let keyLists = $state<{ all: InvoiceKeyList; recent: InvoiceKeyList } | null>(null);
@@ -127,16 +132,20 @@
 
   async function load(which: Range, key: string) {
     try {
-      const [health, metrics, series, day, all, recent] = await Promise.all([
+      const [health, metrics, series, day, all, recent, guard] = await Promise.all([
         api.getHealth(),
         api.getMetrics(),
         key === '' ? api.getSeries(which) : api.getSeries(which, key),
         optional(() => api.getRelayHistory('1d')),
         optional(() => api.listInvoiceKeys()),
         optional(() => api.listInvoiceKeys(daysAgo(now(), 30))),
+        askShield ? optional(() => api.getShield()) : null,
       ]);
       data = { health, metrics, series };
       history = day;
+      // A refresh that fails keeps what the shield last said (a reused pool must not read as never reused).
+      if (guard !== null) shield = guard;
+      else if (shield === null) askShield = false;
       keyLists = all === null || recent === null ? null : { all, recent };
       error = '';
     } catch (e) {
@@ -334,6 +343,7 @@
   {@const { health, metrics, series } = data}
   {@const connected = health.relays.filter((r) => r.connected).length}
   {@const proxy = proxyTile(health)}
+  {#if shield}<ShieldCard view={shield} now={now()} />{/if}
   <Warnings warnings={health.warnings} />
   {#each cutOff(health) as k (k.id)}
     <div class="warning key-alert" role="alert">
@@ -491,7 +501,11 @@
     <div>
       <span class="lbl">Addresses created</span>
       <strong>{metrics.addresses_created}</strong>
-      <span class="note-line">never reused</span>
+      {#if shield && shield.pool.size > 0}
+        <span class="note-line reused"><span class="bad">{`${shield.pool.reused} reused`}</span> <span class="badge fail">addresses reused</span></span>
+      {:else}
+        <span class="note-line">never reused</span>
+      {/if}
     </div>
   </section>
 

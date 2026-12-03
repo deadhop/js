@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import CreateInvoice from './CreateInvoice.svelte';
-import type { PayApi } from '../lib/api';
+import { ApiError, type PayApi } from '../lib/api';
 import { info, invoice, invoiceKey, invoiceKeyList, shopKey } from '../test-helpers';
 
 function setup(over: Parameters<typeof info>[0] = {}, createInvoice = vi.fn().mockResolvedValue(invoice())) {
@@ -68,7 +68,7 @@ describe('CreateInvoice', () => {
   });
 
   it('shows service errors', async () => {
-    const t = setup({}, vi.fn().mockRejectedValue(new Error('Too many requests. Wait a minute and try again.')));
+    const t = setup({}, vi.fn().mockRejectedValue(new ApiError('rate_limited')));
     await fireEvent.input(t.amount, { target: { value: '5000' } });
     await t.submit();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Too many requests'));

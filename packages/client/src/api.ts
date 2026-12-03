@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import { authRelayPool } from './auth.ts';
 import { observedRelays, observedSigner, stepCounter, type ActivityListener } from './activity.ts';
 import { PowError, powSigner, type MineOptions, type Miner } from './pow.ts';
-import { InfoSchema, InvoiceSchema, type Invoice, type ServiceConfig, type ServiceInfo } from './schemas.ts';
+import { ChallengeSchema, InfoSchema, InvoiceSchema, type Challenge, type ChallengeAnswer, type Invoice, type ServiceConfig, type ServiceInfo } from './schemas.ts';
 
 /** Why a call failed. The first eight come from the service itself. */
 export type ErrorCode =
@@ -51,12 +51,21 @@ const MESSAGES: Record<ErrorCode, string> = {
 
 /** A failed call, with a stable `code` and a message fit to show to people. */
 export class ApiError extends Error {
+  /**
+   * With `capacity` only: the spam check that lets this request through (see
+   * the checkout's `challenge` phase). Absent when the service is simply busy,
+   * or sent a check this client does not understand.
+   */
+  readonly challenge?: Challenge;
+
   constructor(
     readonly code: ErrorCode,
     detail?: string,
+    challenge?: Challenge,
   ) {
     super(detail ? `${MESSAGES[code]} (${detail})` : MESSAGES[code]);
     this.name = 'ApiError';
+    if (challenge) this.challenge = challenge;
   }
 }
 
@@ -81,6 +90,11 @@ export function toApiError(e: unknown): ApiError {
   if (e instanceof PowError) return new ApiError('pow_failed', e.message);
   const code = (e as { data?: { code?: unknown } } | null)?.data?.code;
   if (code === 'invalid_params') return new ApiError('invalid_params', reasonOf(e));
+  if (code === 'capacity') {
+    // Anything but a well-formed check leaves a plain `capacity`.
+    const check = ChallengeSchema.safeParse((e as { data: { challenge?: unknown } }).data.challenge);
+    return new ApiError('capacity', undefined, check.success ? check.data : undefined);
+  }
   if (typeof code === 'string' && SERVER_CODES.includes(code)) return new ApiError(code as ErrorCode);
   return new ApiError('network');
 }
@@ -98,6 +112,8 @@ export interface CreateInvoiceInput {
   memo?: string;
   /** Lifetime in seconds (default and maximum are set by the service). */
   expiry_secs?: number;
+  /** The answer to a spam check (`ApiError.challenge`); the checkout sends it for you. */
+  challenge?: ChallengeAnswer;
 }
 
 /** The service's tools, with every answer validated. */

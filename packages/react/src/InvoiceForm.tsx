@@ -66,7 +66,7 @@ export function InvoiceForm({
           {all.again}
         </button>
       )}
-      <InvoiceCard state={state} labels={all} copy={copy} />
+      <InvoiceCard state={state} labels={all} copy={copy} checkout={checkout} />
     </div>
   );
 }

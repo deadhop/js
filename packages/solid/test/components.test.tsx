@@ -1,9 +1,24 @@
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { Invoice, InvoiceCard, InvoiceForm, PayButton } from '../src/index.ts';
-import { LABELS } from '@deadhop/client';
-import { ADDRESS, ID, confirmed, detected, fakeClient, invoice, notFound, unauthorized } from '../../shared/test/fixtures.ts';
+import { LABELS, type CheckoutState } from '@deadhop/client';
+import {
+  ADDRESS,
+  CHALLENGE_NONCE,
+  CHALLENGE_TOKEN,
+  ID,
+  capacityError,
+  challenge,
+  confirmed,
+  detected,
+  fakeCanvas,
+  fakeClient,
+  invoice,
+  notFound,
+  puzzle,
+  unauthorized,
+} from '../../shared/test/fixtures.ts';
 
 afterEach(cleanup);
 
@@ -197,5 +212,141 @@ describe('InvoiceCard (Solid)', () => {
   it('renders nothing before anything happens', () => {
     const { container } = render(() => <InvoiceCard state={{ phase: 'idle', invoice: null, error: null, now: 0 }} labels={LABELS} />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('spam checks (Solid)', () => {
+  let canvas: ReturnType<typeof fakeCanvas>;
+  beforeEach(() => {
+    canvas = fakeCanvas();
+  });
+
+  it('asks for the characters, then shows the invoice', async () => {
+    const client = fakeClient([invoice()], [capacityError(), invoice()]);
+    const onError = vi.fn();
+    render(() => <PayButton client={client} amount={5000} onError={onError} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pay 5,000 sats' }));
+    expect(await screen.findByText('One quick check')).toBeTruthy();
+    expect(screen.getByText(/fake orders/)).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Picture to check' }).tagName).toBe('CANVAS');
+    await waitFor(() => expect(canvas.putImageData).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    const check = screen.getByRole('button', { name: 'Check' }) as HTMLButtonElement;
+    expect(check.disabled).toBe(true);
+    const field = screen.getByLabelText('Type the five characters') as HTMLInputElement;
+    expect(field.maxLength).toBe(5);
+    fireEvent.input(field, { target: { value: 'ab cde' } });
+    expect(check.disabled).toBe(false);
+    fireEvent.click(check);
+    expect(await screen.findByText('Awaiting payment')).toBeTruthy();
+    expect(client.createInvoice).toHaveBeenLastCalledWith({ amount_sat: 5000, challenge: { token: CHALLENGE_TOKEN, nonce: CHALLENGE_NONCE, answer: 'ABCDE' } });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('says when an answer was wrong, offers a new picture and the work route', async () => {
+    const client = fakeClient([invoice()], [capacityError(), capacityError(challenge({ retry: true, puzzle: puzzle('count') })), capacityError(), invoice()]);
+    render(() => <InvoiceForm client={client} defaultAmount={5000} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
+    fireEvent.input(await screen.findByLabelText('Type the five characters'), { target: { value: 'WRONG' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("That wasn't right. Here's a new one.");
+    // A new check starts empty.
+    const count = screen.getByLabelText('How many filled circles?') as HTMLInputElement;
+    expect(count.value).toBe('');
+    expect(count.inputMode).toBe('numeric');
+    fireEvent.input(count, { target: { value: 'seven' } });
+    expect((screen.getByRole('button', { name: 'Check' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'New picture' }));
+    expect(await screen.findByLabelText('Type the five characters')).toBeTruthy();
+    expect(client.createInvoice).toHaveBeenLastCalledWith({ amount_sat: 5000 });
+    expect(screen.getByText('Your device computes for a short while. Nothing is sent but the result.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: "Can't see it? Let this device do the work" }));
+    expect(await screen.findByText('Awaiting payment')).toBeTruthy();
+    expect(client.createInvoice).toHaveBeenLastCalledWith({ amount_sat: 5000, challenge: { token: CHALLENGE_TOKEN, nonce: CHALLENGE_NONCE } });
+  });
+
+  it('turns the picture upright', async () => {
+    const client = fakeClient([invoice()], [capacityError(challenge({ puzzle: puzzle('upright') })), invoice()]);
+    render(() => <PayButton client={client} amount={5000} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pay 5,000 sats' }));
+    expect(await screen.findByText('Turn it until it is upright')).toBeTruthy();
+    const picture = screen.getByRole('img', { name: 'Picture to check' });
+    expect(picture.style.transform).toBe('rotate(0deg)');
+    fireEvent.click(screen.getByRole('button', { name: 'Turn left' }));
+    expect(picture.style.transform).toBe('rotate(345deg)');
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
+    expect(picture.style.transform).toBe('rotate(15deg)');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('Awaiting payment')).toBeTruthy();
+    expect(client.createInvoice).toHaveBeenLastCalledWith({ amount_sat: 5000, challenge: { token: CHALLENGE_TOKEN, nonce: CHALLENGE_NONCE, answer: '1' } });
+  });
+
+  it('picks the two odd tiles', async () => {
+    const client = fakeClient([invoice()], [capacityError(challenge({ puzzle: puzzle('odd'), work_bits: undefined })), invoice()]);
+    render(() => <Invoice client={client} id={ID} />);
+    await screen.findByText('Awaiting payment');
+    cleanup();
+    render(() => <PayButton client={client} amount={5000} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pay 5,000 sats' }));
+    expect(await screen.findByRole('group', { name: 'Pick the two that are different' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /do the work/ })).toBeNull();
+    const tiles = screen.getAllByRole('button', { name: /^Tile / });
+    expect(tiles).toHaveLength(12);
+    expect(tiles.map((t) => t.getAttribute('aria-label'))).toContain('Tile 12');
+    await waitFor(() => expect(canvas.putImageData).toHaveBeenCalledTimes(12));
+    const pressed = (n: number) => screen.getByRole('button', { name: `Tile ${n}` }).getAttribute('aria-pressed');
+    fireEvent.click(screen.getByRole('button', { name: 'Tile 11' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tile 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tile 1' }));
+    expect(pressed(1)).toBe('false');
+    expect((screen.getByRole('button', { name: 'Check' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Tile 3' }));
+    expect(pressed(11)).toBe('true');
+    expect(pressed(3)).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText('Awaiting payment')).toBeTruthy();
+    expect(client.createInvoice).toHaveBeenLastCalledWith({ amount_sat: 5000, challenge: { token: CHALLENGE_TOKEN, nonce: CHALLENGE_NONCE, answer: '2,10' } });
+  });
+
+  it('goes straight to work when there is no puzzle', async () => {
+    const client = fakeClient([invoice()], [capacityError(challenge({ puzzle: undefined })), invoice()]);
+    render(() => <PayButton client={client} amount={5000} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pay 5,000 sats' }));
+    expect(await screen.findByText('Awaiting payment')).toBeTruthy();
+    expect(client.createInvoice).toHaveBeenLastCalledWith({ amount_sat: 5000, challenge: { token: CHALLENGE_TOKEN, nonce: CHALLENGE_NONCE } });
+  });
+
+  it('shows the work in progress, and the way back to the puzzle', () => {
+    const actions = { answer: vi.fn(), work: vi.fn(), another: vi.fn(), cancel: vi.fn() };
+    const working = { phase: 'working' as const, invoice: null, error: null, now: 0, challenge: challenge(), route: 'work' as const, workProgress: 0.42 };
+    const [state, setState] = createSignal<CheckoutState>(working);
+    render(() => <InvoiceCard state={state()} labels={LABELS} checkout={actions} />);
+    const bar = screen.getByRole('progressbar', { name: 'Your device is working' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('42');
+    expect(bar.getAttribute('aria-valuetext')).toBe('42% done');
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe('42%');
+    expect(screen.getByRole('status').textContent).toBe('Your device is working');
+    fireEvent.click(screen.getByRole('button', { name: 'Solve a puzzle instead' }));
+    expect(actions.cancel).toHaveBeenCalledTimes(1);
+    setState({ ...working, route: 'puzzle' });
+    expect(screen.queryByRole('button', { name: 'Solve a puzzle instead' })).toBeNull();
+  });
+
+  it('does nothing without a checkout, and sends no empty answer', () => {
+    const state = { phase: 'challenge' as const, invoice: null, error: null, now: 0, challenge: challenge() };
+    const { container } = render(() => <InvoiceCard state={state} labels={LABELS} />);
+    fireEvent.click(screen.getByRole('button', { name: 'New picture' }));
+    fireEvent.click(screen.getByRole('button', { name: "Can't see it? Let this device do the work" }));
+    fireEvent.submit(container.querySelector('form')!);
+    cleanup();
+    const actions = { answer: vi.fn(), work: vi.fn(), another: vi.fn(), cancel: vi.fn() };
+    const { container: again } = render(() => <InvoiceCard state={state} labels={LABELS} checkout={actions} />);
+    fireEvent.submit(again.querySelector('form')!);
+    expect(actions.answer).not.toHaveBeenCalled();
+    fireEvent.input(screen.getByLabelText('Type the five characters'), { target: { value: 'abcde' } });
+    fireEvent.submit(again.querySelector('form')!);
+    expect(actions.answer).toHaveBeenCalledWith('abcde');
   });
 });

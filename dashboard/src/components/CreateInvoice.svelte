@@ -1,9 +1,11 @@
 <script lang="ts">
-  import type { PayApi } from '../lib/api';
+  import { LABELS, challengeView, createCheckout, solveWork, type Challenge, type CheckoutState, type Solver } from '@deadhop/client';
+  import type { CreateInvoiceInput, PayApi } from '../lib/api';
   import type { Info, Invoice, InvoiceKeyInfo } from '../lib/schemas';
   import { formatSats } from '@deadhop/network-ui/lib/format';
   import { inUse, invoiceCount, monthStart, nowSecs } from '../lib/invoicekeys';
   import KeyChip from './KeyChip.svelte';
+  import Check from './check/Check.svelte';
 
   let {
     api,
@@ -11,6 +13,7 @@
     onCreated,
     defaultKey = '',
     now = nowSecs,
+    solve = solveWork,
   }: {
     api: PayApi;
     info: Info;
@@ -18,6 +21,8 @@
     /** The invoice key to book it to unless the operator picks another (else the original one). */
     defaultKey?: string;
     now?: () => number;
+    /** Computes a spam check's work (injectable for tests). */
+    solve?: Solver;
   } = $props();
 
   /** The invoice keys in use, with this month's totals: operators choose which one to book an invoice to. */
@@ -40,9 +45,36 @@
 
   let amount = $state('');
   let memo = $state('');
-  let busy = $state(false);
   let error = $state('');
 
+  // The checkout from @deadhop/client creates the invoice and, while the
+  // service sees spam, takes the customer through its check: the puzzle's
+  // work starts in the background as soon as it arrives, and the answer is
+  // sent with the same request. Once there is an invoice, the payment page
+  // follows it, so this checkout lets go at once.
+  let checkout = $state<ReturnType<typeof createCheckout> | null>(null);
+  let current = $state<CheckoutState | null>(null);
+  $effect(() => {
+    const c = createCheckout(api, { solve });
+    checkout = c;
+    const off = c.subscribe((s) => {
+      current = s;
+      if (s.invoice === null) return;
+      // After this update the checkout starts following the invoice: stop it right after.
+      queueMicrotask(() => c.reset());
+      amount = '';
+      memo = '';
+      onCreated(s.invoice);
+    });
+    return () => {
+      off();
+      c.destroy();
+    };
+  });
+
+  const busy = $derived(current?.phase === 'creating');
+  const check = $derived(current === null ? null : challengeView(current, LABELS));
+  const failed = $derived(current?.phase === 'error' ? current.error!.message : '');
   const mining = $derived(!info.is_admin && info.pow_bits > 0);
 
   async function submit(event: SubmitEvent) {
@@ -53,23 +85,23 @@
       error = `Enter a whole number between ${formatSats(info.min_amount_sat)} and ${formatSats(info.max_amount_sat)}.`;
       return;
     }
-    busy = true;
-    try {
-      const text = memo.trim();
-      const base = text === '' ? { amount_sat } : { amount_sat, memo: text };
-      onCreated(await api.createInvoice(choosing ? { ...base, key: picked!.id } : base));
-      amount = '';
-      memo = '';
-    } catch (e) {
-      error = (e as Error).message;
-    } finally {
-      busy = false;
-    }
+    const text = memo.trim();
+    const base = text === '' ? { amount_sat } : { amount_sat, memo: text };
+    const input: CreateInvoiceInput = choosing ? { ...base, key: picked!.id } : base;
+    // A failed attempt leaves the checkout in `error`: start again from idle.
+    checkout!.reset();
+    await checkout!.create(input);
   }
 </script>
 
 <section class="card">
   <h2>New invoice</h2>
+  {#if check}
+    <!-- Keyed by token: a new check starts with an empty answer. -->
+    {#key (current!.challenge as Challenge).token}
+      <Check view={check} labels={LABELS} actions={checkout!} />
+    {/key}
+  {:else}
   <form onsubmit={submit}>
     {#if choosing}
       <fieldset class="book-to">
@@ -94,5 +126,6 @@
   {#if busy}
     <p role="status">{mining ? `Computing proof of work (${info.pow_bits} bits)…` : 'Creating…'}</p>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error || failed}<p class="error" role="alert">{error || failed}</p>{/if}
+  {/if}
 </section>
