@@ -31,5 +31,5 @@
 </script>
 
 <div class={className ? `deadhop ${className}` : 'deadhop'}>
-  <InvoiceCard state={c.state} labels={{ ...LABELS, ...labels }} {copy} />
+  <InvoiceCard state={c.state} labels={{ ...LABELS, ...labels }} {copy} checkout={c.checkout} />
 </div>

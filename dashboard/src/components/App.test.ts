@@ -4,7 +4,7 @@ import App from './App.svelte';
 import { ApiError, type PayApi, type Session } from '../lib/api';
 import { getPublicKey, nip19 } from 'nostr-tools';
 import { hexToBytes } from '@noble/hashes/utils.js';
-import { ADMIN_PUBKEY, PUBKEY, STATUS, relayHistory, health, info, invoice, metrics, series, settings, settingsView, stats, privacyAudit } from '../test-helpers';
+import { ADMIN_PUBKEY, PUBKEY, STATUS, relayHistory, health, info, invoice, metrics, series, settings, settingsView, shieldUp, stats, privacyAudit } from '../test-helpers';
 
 const config = { serverPubkey: PUBKEY, adminPubkey: ADMIN_PUBKEY, relays: ['ws://127.0.0.1:7777'] };
 
@@ -91,9 +91,26 @@ describe('App', () => {
 
     // A settings change refreshes what the page knows about the service.
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.input(await screen.findByLabelText('Proof of work (bits)'), { target: { value: '18' } });
+    await fireEvent.input(await screen.findByLabelText('Proof of work, always (bits)'), { target: { value: '18' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('link', { name: 'Renamed shop' });
+  });
+
+  it("opens the spam shield's page from its link, and leaves it from the tabs", async () => {
+    setup(vi.fn().mockResolvedValue(session({ is_admin: true }, { getShield: vi.fn().mockResolvedValue(shieldUp()) })));
+    await fireEvent.input(await screen.findByLabelText('Secret key'), { target: { value: '1'.repeat(64) } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    const link = await screen.findByRole('link', { name: 'See why →' });
+    location.hash = link.getAttribute('href')!;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await screen.findByRole('heading', { level: 1, name: 'Up, and why.' });
+    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Invoices' }));
+    expect(location.hash).toBe('#/');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await screen.findByRole('heading', { name: 'Drops' });
+    expect(screen.getByRole('button', { name: 'Invoices' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('signs operators in through the administration key and its relays, and guests through the public key', async () => {
@@ -139,7 +156,7 @@ describe('App', () => {
     await fireEvent.input(await screen.findByLabelText('Secret key'), { target: { value: '1'.repeat(64) } });
     await fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    await fireEvent.input(await screen.findByLabelText('Proof of work (bits)'), { target: { value: '18' } });
+    await fireEvent.input(await screen.findByLabelText('Proof of work, always (bits)'), { target: { value: '18' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText('Saved.');
     expect(s.api.getInfo).toHaveBeenCalled();

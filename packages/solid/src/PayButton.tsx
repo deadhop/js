@@ -35,7 +35,7 @@ export function PayButton(props: PayButtonProps): JSX.Element {
           {props.children ?? labels().pay(props.amount)}
         </button>
       </Show>
-      <InvoiceCard state={state()} labels={labels()} copy={props.copy} />
+      <InvoiceCard state={state()} labels={labels()} copy={props.copy} checkout={checkout} />
     </div>
   );
 }

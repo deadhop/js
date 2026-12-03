@@ -1,20 +1,29 @@
 'use client';
 // Renders one checkout state. Shared by Invoice, InvoiceForm and PayButton.
 import { useState, type ReactElement } from 'react';
-import { invoiceView, progressMessage, type CheckoutState, type Labels } from '@deadhop/client';
+import { NO_CHALLENGE_ACTIONS, challengeView, invoiceView, progressMessage, type Challenge as ChallengeData, type ChallengeActions, type CheckoutState, type Labels } from '@deadhop/client';
+import { Challenge } from './Challenge.tsx';
 
 export interface InvoiceCardProps {
   state: CheckoutState;
   labels: Labels;
   copy?: (text: string) => Promise<void>;
+  /** What the spam check's buttons do: the checkout (`useCheckout`'s second value). */
+  checkout?: ChallengeActions;
 }
+
 
 function clipboard(text: string): Promise<void> {
   return navigator.clipboard.writeText(text);
 }
 
-export function InvoiceCard({ state, labels, copy = clipboard }: InvoiceCardProps): ReactElement | null {
+export function InvoiceCard({ state, labels, copy = clipboard, checkout }: InvoiceCardProps): ReactElement | null {
   const [copied, setCopied] = useState(false);
+  const check = challengeView(state, labels);
+  if (check) {
+    // Keyed by token: a new check starts with an empty answer.
+    return <Challenge key={(state.challenge as ChallengeData).token} view={check} labels={labels} actions={checkout ?? NO_CHALLENGE_ACTIONS} />;
+  }
   const progress = progressMessage(state);
   if (!state.invoice) {
     if (progress) {

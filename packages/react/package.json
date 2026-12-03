@@ -1,6 +1,6 @@
 {
   "name": "@deadhop/react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "React components for deadhop bitcoin payments: PayButton, InvoiceForm, Invoice and useCheckout.",
   "license": "MIT",
   "repository": {
@@ -43,7 +43,7 @@
     "lint:package": "publint && attw --pack . --profile esm-only --exclude-entrypoints styles.css"
   },
   "dependencies": {
-    "@deadhop/client": "0.2.0"
+    "@deadhop/client": "0.3.0"
   },
   "peerDependencies": {
     "react": ">=18",

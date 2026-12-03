@@ -1,6 +1,6 @@
 {
   "name": "@deadhop/svelte",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Svelte 5 and Svelte 4 components for deadhop bitcoin payments: PayButton, InvoiceForm, Invoice and a headless checkout.",
   "license": "MIT",
   "repository": {
@@ -52,7 +52,7 @@
     "lint:package": "publint && attw --pack . --profile esm-only --exclude-entrypoints styles.css . && attw --pack . --profile esm-only --entrypoints . --ignore-rules internal-resolution-error"
   },
   "dependencies": {
-    "@deadhop/client": "0.2.0"
+    "@deadhop/client": "0.3.0"
   },
   "peerDependencies": {
     "svelte": "^4.0.0 || ^5.0.0"

@@ -76,5 +76,5 @@
   {:else}
     <button type="button" class="deadhop-again" on:click={() => checkout.reset()}>{all.again}</button>
   {/if}
-  <InvoiceCard state={$checkout} labels={all} {copy} />
+  <InvoiceCard state={$checkout} labels={all} {copy} {checkout} />
 </div>

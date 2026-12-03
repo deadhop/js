@@ -52,6 +52,9 @@ import {
   type RelayHistory,
   type PrivacyAudit,
   type ProxyCheck,
+  ShieldViewSchema,
+  type ShieldSettings,
+  type ShieldView,
 } from './schemas';
 
 export { ApiError, CONNECT_TIMEOUT_MS, toApiError, withTimeout } from '@deadhop/client';
@@ -103,6 +106,24 @@ import type { ProxiesPatch } from '@deadhop/network-ui/lib/network-api';
 export const LOOKUP_TIMEOUT_MS = 120_000;
 
 export type ControlAction = 'stop' | 'start' | 'restart';
+
+/** Shield settings to change; the address pool has its own call. */
+export type ShieldPatch = Partial<Omit<ShieldSettings, 'address_pool'>>;
+
+export interface ShieldUpdate {
+  settings?: ShieldPatch;
+  /** Keep the shield up, or lowered, for 1 to 86400 seconds (replaces any hold). */
+  hold?: { up: boolean; for_secs: number };
+  /** End a hold now. */
+  release_hold?: boolean;
+  /** Back to the environment's shield settings (the pool keeps its size). */
+  reset?: boolean;
+}
+
+/** What turning address reuse on must say: that the shop's payments become public. */
+export const POOL_ACK = 'addresses-are-public';
+
+export type AddressPoolInput = { enabled: false } | { enabled: true; size: number; acknowledge: typeof POOL_ACK };
 
 export interface WipeInput {
   confirm: string;
@@ -236,6 +257,20 @@ export class PayApi extends InvoiceApi {
 
   getAuditLog(limit = 50): Promise<AuditLog> {
     return this.call('get_audit_log', { limit }, AuditLogSchema);
+  }
+
+  // ---- Spam shield and address pool (an older service has neither) ----
+
+  getShield(): Promise<ShieldView> {
+    return this.call('get_shield', {}, ShieldViewSchema);
+  }
+
+  updateShield(update: ShieldUpdate): Promise<ShieldView> {
+    return this.call('update_shield', { ...update }, ShieldViewSchema);
+  }
+
+  updateAddressPool(input: AddressPoolInput): Promise<ShieldView> {
+    return this.call('update_address_pool', { ...input }, ShieldViewSchema);
   }
 }
 

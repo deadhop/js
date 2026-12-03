@@ -19,7 +19,7 @@ export function Invoice({ id, client, pollMs, labels, className, copy, ...events
   }, [checkout, id]);
   return (
     <div className={className ? `deadhop ${className}` : 'deadhop'}>
-      <InvoiceCard state={state} labels={{ ...LABELS, ...labels }} copy={copy} />
+      <InvoiceCard state={state} labels={{ ...LABELS, ...labels }} copy={copy} checkout={checkout} />
     </div>
   );
 }

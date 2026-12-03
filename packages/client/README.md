@@ -59,6 +59,29 @@ Content-Security-Policy must allow `worker-src blob:` and `script-src 'wasm-unsa
 Where notemine cannot run, the built-in miner takes over. npm only (not on JSR). See
 [Faster proof of work](https://deadhop.run/docs/integrate.html#faster-proof-of-work-notemine).
 
+## Spam checks
+
+While a service sees invoice spam, it may ask a key without a pass for a quick check before
+it creates an invoice. The call then fails with `ApiError` code `capacity` (the message is
+the usual "busy" one) and `error.challenge` holds the check. Anything malformed is ignored,
+leaving a plain `capacity`. The checkout handles it for you:
+
+- phase `challenge`: `state.challenge.puzzle` asks for typed characters, turning a picture
+  upright, picking the two odd tiles, or a count. `checkout.answer(value)` sends the answer;
+  `checkout.another()` gets a new picture; `checkout.work()` lets the device do the work
+  instead. A wrong answer brings a new check with `state.retry` set.
+- phase `working`: the device computes SHA-256 work on the check's token (in Web Workers,
+  else on the main thread in slices), with `state.workProgress` from 0 to 1.
+  `checkout.cancel()` goes back to the puzzle. A check without a puzzle goes straight here.
+
+A passed check gives the key a pass for a few more invoices, so a retry after a form error
+is not checked again. The components in `@deadhop/react`, `@deadhop/solid` and
+`@deadhop/svelte` show all of this; `challengeView(state, labels)`, `paintBitmap()` and the
+`check*` entries of `LABELS` are there for your own view. Pictures are painted pixel by
+pixel onto a `<canvas>` (colours from `--deadhop-check-0` to `-3`), never as markup or
+URLs. A page with a Content-Security-Policy needs `worker-src blob:` for the workers;
+without it the work runs on the main thread.
+
 ## API
 
 | Export | What it is |
@@ -68,7 +91,8 @@ Where notemine cannot run, the built-in miner takes over. npm only (not on JSR).
 | `invoiceView(invoice, now)` | Everything to render an invoice: labels, amounts, QR path, countdown |
 | `guestSigner()`, `secretKeySigner(nsec)`, `nip07Signer(window.nostr)` | Who signs requests |
 | `PayApi`, `connect()` | Lower level: one connection and the validated tool calls |
-| `ApiError` | Every failure, with a stable `code` |
+| `ApiError` | Every failure, with a stable `code` (and `challenge` on a `capacity` that comes with a spam check) |
+| `solveWork(token, bits, options)`, `normaliseAnswer()`, `decodeBitmap()`, `paintBitmap()`, `challengeView()` | Spam checks without the checkout |
 | `onActivity` option | Told about each step of each call (the signer signing or decrypting, the relays accepting a request, a reply arriving), for a status display. `observedSigner` and `observedRelays` do the same for your own signer and relays |
 | `qrShape`, `formatBtc`, `formatSats`, `statusLabel`, `parseSats`, `LABELS` | Presentation helpers |
 | `@deadhop/client/schemas` | The strict zod schemas behind the validation |

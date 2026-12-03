@@ -26,12 +26,14 @@ import {
   privacyAudit,
   proxyCheck,
   series,
+  shieldUp,
+  shieldView,
 } from '../test-helpers';
 
 type Fn = ReturnType<typeof vi.fn>;
 
 function setup(
-  over: Partial<Record<'getHealth' | 'getMetrics' | 'getSeries' | 'getPrivacyAudit' | 'listInvoices' | 'control' | 'checkRelays' | 'getRelayHistory' | 'listInvoiceKeys', Fn>> = {},
+  over: Partial<Record<'getHealth' | 'getMetrics' | 'getSeries' | 'getPrivacyAudit' | 'listInvoices' | 'control' | 'checkRelays' | 'getRelayHistory' | 'listInvoiceKeys' | 'getShield', Fn>> = {},
   props: { refreshMs?: number; onAudit?: Fn; onDrops?: Fn; onConnectivity?: Fn; onKeys?: Fn; onRelays?: Fn; copy?: Fn; confirm?: Fn } = {},
 ) {
   const api = {
@@ -540,5 +542,66 @@ describe('Overview', () => {
     setup({ listInvoices: vi.fn().mockRejectedValue(new Error('unauthorized')) });
     await screen.findByText('Running');
     expect(screen.queryByRole('region', { name: 'Recent drops' })).toBeNull();
+  });
+
+  describe('the spam shield', () => {
+    it('is a quiet line while calm, with a link to its page', async () => {
+      setup({ getShield: vi.fn().mockResolvedValue(shieldView()) });
+      const card = await screen.findByRole('region', { name: 'Spam shield' });
+      expect(card.textContent!.replace(/\s+/g, ' ').trim()).toBe('Spam shield · Calm — no checks Shield details');
+      expect(within(card).getByRole('link', { name: 'Shield details' }).getAttribute('href')).toBe('#/shield');
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused');
+    });
+
+    it('says why it is up, what it has done, and links to the reasons', async () => {
+      setup({ getShield: vi.fn().mockResolvedValue(shieldUp()) });
+      const card = await screen.findByRole('region', { name: 'Up since 22:13: new invoices need a check' });
+      expect(card.className).toContain('up');
+      expect(
+        within(card).getByText(
+          "Invoices are being asked for 7.1× faster than usual, and 96% of the last hour's went unpaid. Customers solve a puzzle or let their device do some work; nobody is turned away.",
+        ),
+      ).toBeTruthy();
+      expect(within(card).getByText('1,284 challenged · 41 passed · 0 refused')).toBeTruthy();
+      expect(within(card).getByText('challenging').className).toBe('badge to_fix');
+      expect(within(card).getByRole('link', { name: 'See why →' }).getAttribute('href')).toBe('#/shield');
+    });
+
+    it('says when it lowers itself while cooling down', async () => {
+      setup({ getShield: vi.fn().mockResolvedValue(shieldUp({ state: 'cooling' })) });
+      const card = await screen.findByRole('region', { name: 'Cooling down: lowers itself after 30 quiet minutes' });
+      expect(within(card).getByText('cooling down')).toBeTruthy();
+    });
+
+    it('counts reused addresses in red while the pool is on', async () => {
+      setup({ getShield: vi.fn().mockResolvedValue(shieldView({}, { pool: { size: 20, members: 20, busy: 4, retired: 0, reused: 3 } })) });
+      await screen.findByText('3 reused');
+      expect(text('Addresses created')).toBe('Addresses created 12 3 reused addresses reused');
+      expect(screen.getByText('addresses reused').className).toBe('badge fail');
+    });
+
+    it('keeps what it last said when a refresh fails', async () => {
+      const pool = { size: 20, members: 20, busy: 4, retired: 0, reused: 3 };
+      const api = setup({ getShield: vi.fn().mockResolvedValueOnce(shieldView({}, { pool })).mockRejectedValue(new Error('timeout')) });
+      await screen.findByText('3 reused');
+      await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
+      await waitFor(() => expect(api.getShield).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
+      expect(text('Addresses created')).toBe('Addresses created 12 3 reused addresses reused');
+      expect(screen.getByRole('region', { name: 'Spam shield' })).toBeTruthy();
+    });
+
+    it('is left out on a service without it', async () => {
+      const api = setup({ getShield: vi.fn().mockRejectedValue(new Error('Unknown tool: get_shield')) });
+      await screen.findByRole('heading', { name: 'Serving. Dials out, never listens.' });
+      expect(api.getShield).toHaveBeenCalled();
+      expect(screen.queryByText('Spam shield')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused');
+      // It is not asked again: each refusal would show in the status bar.
+      await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
+      await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
+      expect(api.getShield).toHaveBeenCalledTimes(1);
+    });
   });
 });

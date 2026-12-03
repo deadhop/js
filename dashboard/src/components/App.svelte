@@ -158,6 +158,7 @@
     serverPubkey={config!.serverPubkey}
     adminPubkey={config!.adminPubkey}
     onSettingsChanged={refreshInfo}
+    shield={route.name === 'shield'}
   />
 {:else}
 <main>
