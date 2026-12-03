@@ -23,7 +23,7 @@ export function Invoice(props: InvoiceProps): JSX.Element {
   );
   return (
     <div class={props.class ? `deadhop ${props.class}` : 'deadhop'}>
-      <InvoiceCard state={state()} labels={{ ...LABELS, ...props.labels }} copy={props.copy} />
+      <InvoiceCard state={state()} labels={{ ...LABELS, ...props.labels }} copy={props.copy} checkout={checkout} />
     </div>
   );
 }

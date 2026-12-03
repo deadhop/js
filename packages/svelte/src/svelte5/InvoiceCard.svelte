@@ -1,16 +1,28 @@
 <script lang="ts">
   // Renders one checkout state. Shared by Invoice, InvoiceForm and PayButton.
-  import { invoiceView, progressMessage, type CheckoutState, type Labels } from '@deadhop/client';
+  import {
+    NO_CHALLENGE_ACTIONS,
+    challengeView,
+    invoiceView,
+    progressMessage,
+    type Challenge as ChallengeData,
+    type ChallengeActions,
+    type CheckoutState,
+    type Labels,
+  } from '@deadhop/client';
+  import Challenge from './Challenge.svelte';
 
   let {
     state: current,
     labels,
     copy = (text: string) => navigator.clipboard.writeText(text),
-  }: { state: CheckoutState; labels: Labels; copy?: (text: string) => Promise<void> } = $props();
+    checkout = NO_CHALLENGE_ACTIONS,
+  }: { state: CheckoutState; labels: Labels; copy?: (text: string) => Promise<void>; checkout?: ChallengeActions } = $props();
 
   let copied = $state(false);
   const view = $derived(current.invoice ? invoiceView(current.invoice, current.now) : null);
   const progress = $derived(progressMessage(current));
+  const check = $derived(challengeView(current, labels));
 
   async function copyAddress(address: string) {
     await copy(address);
@@ -18,7 +30,12 @@
   }
 </script>
 
-{#if view}
+{#if check}
+  <!-- Keyed by token: a new check starts with an empty answer. -->
+  {#key (current.challenge as ChallengeData).token}
+    <Challenge view={check} {labels} actions={checkout} />
+  {/key}
+{:else if view}
   <div class="deadhop-invoice" data-status={view.status}>
     <p class="deadhop-status" role="status">{view.statusLabel}</p>
     <p class="deadhop-amount">{view.amountBtc}</p>

@@ -318,3 +318,66 @@ export const InvoiceKeyListSchema = z.strictObject({
   since: unixTime,
 });
 export type InvoiceKeyList = z.infer<typeof InvoiceKeyListSchema>;
+
+// ---- Spam shield and address pool -----------------------------------------
+// Their own tools (`get_shield`, `update_shield`, `update_address_pool`): an
+// older service does not have them, and the dashboard then hides the shield.
+// Numbers are bounded by their wire types, not by policy: a value the policy
+// later widens must not make the whole shield disappear.
+
+const u8 = z.number().int().min(0).max(255);
+const u32 = z.number().int().min(0).max(4_294_967_295);
+const ratio = z.number().min(0);
+
+export const ShieldStateSchema = z.enum(['calm', 'challenging', 'cooling']);
+export type ShieldState = z.infer<typeof ShieldStateSchema>;
+
+export const PuzzleKindSchema = z.enum(['characters', 'upright', 'odd', 'count']);
+export type PuzzleKind = z.infer<typeof PuzzleKindSchema>;
+
+export const ShieldSettingsSchema = z.strictObject({
+  mode: z.enum(['auto', 'always', 'never']),
+  sensitivity: z.enum(['low', 'normal', 'high']),
+  cooldown_secs: count,
+  pass_secs: count,
+  pass_invoices: u32,
+  puzzles: z.array(PuzzleKindSchema).max(4),
+  random: z.boolean(),
+  /** 0: no work route. */
+  work_bits: u8,
+  /** 0: every invoice gets a new address. */
+  address_pool: u32,
+});
+export type ShieldSettings = z.infer<typeof ShieldSettingsSchema>;
+
+export const ShieldStatusSchema = z.strictObject({
+  state: ShieldStateSchema,
+  detected: ShieldStateSchema,
+  since: unixTime,
+  level: u8,
+  baseline_per_hour: ratio,
+  signals: z.strictObject({
+    rate_ratio: ratio,
+    rate_raised: z.boolean(),
+    unpaid_share: z.number().min(0).max(1).nullable(),
+    unpaid_raised: z.boolean(),
+    watched: count,
+    watch_raised: z.boolean(),
+  }),
+  counts: z.strictObject({ challenged: count, passed_puzzle: count, passed_work: count, wrong: count, refused: count }),
+  hold: z.strictObject({ up: z.boolean(), until: unixTime }).nullable(),
+  /** A point a minute over the last 6 hours; minutes with nothing are left out. */
+  series: z.array(z.strictObject({ at: unixTime, attempts: u32, admitted: u32 })).max(1000),
+});
+export type ShieldStatus = z.infer<typeof ShieldStatusSchema>;
+
+export const AddressPoolSchema = z.strictObject({ size: u32, members: count, busy: count, retired: count, reused: count });
+export type AddressPool = z.infer<typeof AddressPoolSchema>;
+
+export const ShieldViewSchema = z.strictObject({
+  status: ShieldStatusSchema,
+  settings: ShieldSettingsSchema,
+  defaults: ShieldSettingsSchema,
+  pool: AddressPoolSchema,
+});
+export type ShieldView = z.infer<typeof ShieldViewSchema>;

@@ -53,5 +53,5 @@
   {#if idle}
     <button type="button" class="deadhop-pay" on:click={pay}>{label ?? all.pay(amount)}</button>
   {/if}
-  <InvoiceCard state={$checkout} labels={all} {copy} />
+  <InvoiceCard state={$checkout} labels={all} {copy} {checkout} />
 </div>

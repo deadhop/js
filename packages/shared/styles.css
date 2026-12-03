@@ -100,3 +100,132 @@
 .deadhop-error {
   color: var(--deadhop-error);
 }
+
+/* Spam check: shown instead of the invoice while the service asks for one.
+   --deadhop-check-0 to -3 colour the puzzle pictures (background, noise,
+   secondary ink, ink); keep them high in contrast. */
+.deadhop {
+  --deadhop-check-0: #ffffff;
+  --deadhop-check-1: #c4c9cc;
+  --deadhop-check-2: #6b7378;
+  --deadhop-check-3: #16191b;
+}
+@supports (color: light-dark(#000, #fff)) {
+  .deadhop {
+    --deadhop-check-0: light-dark(#ffffff, #0e1214);
+    --deadhop-check-1: light-dark(#c4c9cc, #3a4246);
+    --deadhop-check-2: light-dark(#6b7378, #9aa3a8);
+    --deadhop-check-3: light-dark(#16191b, #e6ebe9);
+  }
+}
+.deadhop-check {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 1rem;
+  border: 1px solid var(--deadhop-border);
+  border-radius: var(--deadhop-radius);
+}
+.deadhop-check p {
+  margin: 0;
+}
+.deadhop-check-title {
+  font-weight: 600;
+}
+.deadhop-check-intro,
+.deadhop-check-note {
+  color: var(--deadhop-muted);
+}
+.deadhop-check-retry {
+  color: var(--deadhop-error);
+}
+.deadhop-check-picture {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  height: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--deadhop-border);
+  border-radius: var(--deadhop-radius);
+}
+.deadhop-check-turn {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.deadhop-check-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 4rem));
+  gap: 0.4rem;
+}
+.deadhop-check-tile {
+  padding: 2px;
+  border: 2px solid var(--deadhop-border);
+  border-radius: var(--deadhop-radius);
+  background: transparent;
+  cursor: pointer;
+}
+.deadhop-check-tile[aria-pressed='true'] {
+  border-color: var(--deadhop-accent);
+  outline: 2px solid var(--deadhop-accent);
+  outline-offset: 1px;
+}
+.deadhop-check-tile .deadhop-check-picture {
+  border: 0;
+}
+.deadhop-check-answer {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+.deadhop-check-answer input {
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--deadhop-radius);
+  border: 1px solid var(--deadhop-border);
+  background: transparent;
+  color: inherit;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  width: 9rem;
+}
+.deadhop-check-submit,
+.deadhop-check-another,
+.deadhop-check-work,
+.deadhop-check-rotate {
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--deadhop-radius);
+  border: 1.5px solid var(--deadhop-border);
+  padding: 0.5rem 0.9rem;
+  background: transparent;
+  color: inherit;
+}
+.deadhop-check-submit {
+  background: var(--deadhop-accent);
+  color: var(--deadhop-accent-fg);
+  border-color: transparent;
+  font-weight: 600;
+}
+.deadhop-check-submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.deadhop-check-another,
+.deadhop-check-work {
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+.deadhop-check-progress {
+  width: 100%;
+  height: 0.5rem;
+  border-radius: var(--deadhop-radius);
+  background: var(--deadhop-border);
+  overflow: hidden;
+}
+.deadhop-check-progress-bar {
+  height: 100%;
+  background: var(--deadhop-accent);
+  transition: width 0.3s ease-out;
+}

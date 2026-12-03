@@ -17,14 +17,45 @@
 export { createDeadhop, type Deadhop, type DeadhopOptions } from './deadhop.ts';
 export {
   createCheckout,
+  NO_CHALLENGE_ACTIONS,
   POLL_MS,
   type Checkout,
   type CheckoutEvents,
   type CheckoutOptions,
   type CheckoutPhase,
   type CheckoutState,
+  type ChallengeActions,
+  type Solver,
 } from './checkout.ts';
-export { invoiceView, progressMessage, payLabel, parseSats, LABELS, type InvoiceView, type Labels } from './view.ts';
+export {
+  invoiceView,
+  progressMessage,
+  payLabel,
+  parseSats,
+  LABELS,
+  challengeView,
+  draftAnswer,
+  toggleTile,
+  turnBy,
+  EMPTY_DRAFT,
+  type ChallengeDraft,
+  type ChallengeView,
+  type InvoiceView,
+  type Labels,
+} from './view.ts';
+export {
+  solveWork,
+  decodeBitmap,
+  paintBitmap,
+  checkPalette,
+  normaliseAnswer,
+  CHECK_PALETTE,
+  TURN_STEPS,
+  type CanvasContextLike,
+  type CanvasLike,
+  type Palette,
+  type SolveOptions,
+} from './challenge.ts';
 export {
   ApiError,
   PayApi,
@@ -47,8 +78,15 @@ export { formatBtc, formatSats, receivedSummary, statusLabel, timeLeft } from '.
 export {
   normalizePubkey,
   parseConfig,
+  type Bitmap,
+  type Challenge,
+  type ChallengeAnswer,
+  type ChallengePuzzle,
   type Invoice,
   type InvoiceStatus,
+  type PuzzleInput,
+  type PuzzleKind,
+  type PuzzleShape,
   type Network,
   type ServiceConfig,
   type ServiceConfigInput,
