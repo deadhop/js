@@ -381,3 +381,19 @@ export const ShieldViewSchema = z.strictObject({
   pool: AddressPoolSchema,
 });
 export type ShieldView = z.infer<typeof ShieldViewSchema>;
+
+// ---- The gap limit a wallet needs ------------------------------------------
+// Its own tool (`get_address_gap`): an older service does not have it, and the
+// Overview then leaves the line out.
+
+export const AddressGapSchema = z.strictObject({
+  /** Addresses handed out so far. */
+  addresses_created: u32,
+  /** Addresses with a confirmed payment. */
+  paid_addresses: u32,
+  /** The highest of those; null until a payment confirms. */
+  last_paid_index: u32.nullable(),
+  /** The smallest gap limit with which a wallet finds every address handed out so far. */
+  gap_limit_needed: u32,
+});
+export type AddressGap = z.infer<typeof AddressGapSchema>;

@@ -902,7 +902,8 @@ ol.stages li.on {
   background: color-mix(in srgb, var(--warn) 9%, var(--card));
   color: var(--text);
 }
-.note-line.reused {
+.note-line.reused,
+.note-line.flagged {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

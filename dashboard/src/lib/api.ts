@@ -55,6 +55,8 @@ import {
   ShieldViewSchema,
   type ShieldSettings,
   type ShieldView,
+  AddressGapSchema,
+  type AddressGap,
 } from './schemas';
 
 export { ApiError, CONNECT_TIMEOUT_MS, toApiError, withTimeout } from '@deadhop/client';
@@ -271,6 +273,12 @@ export class PayApi extends InvoiceApi {
 
   updateAddressPool(input: AddressPoolInput): Promise<ShieldView> {
     return this.call('update_address_pool', { ...input }, ShieldViewSchema);
+  }
+
+  // ---- The gap limit a wallet needs (an older service does not have it) ----
+
+  getAddressGap(): Promise<AddressGap> {
+    return this.call('get_address_gap', {}, AddressGapSchema);
   }
 }
 
