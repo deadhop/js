@@ -224,6 +224,18 @@ describe('PayApi', () => {
     expect((await new PayApi(async () => toolResult(wide)).getShield()).settings.work_bits).toBe(40);
   });
 
+  it('asks for the gap limit and checks what comes back', async () => {
+    const gap = { addresses_created: 412, paid_addresses: 57, last_paid_index: 398, gap_limit_needed: 38 };
+    const caller = vi.fn(async () => toolResult(gap));
+    expect(await new PayApi(caller).getAddressGap()).toEqual(gap);
+    expect(caller.mock.calls).toEqual([['get_address_gap', {}]]);
+    const none = { ...gap, paid_addresses: 0, last_paid_index: null, gap_limit_needed: 413 };
+    expect(await new PayApi(async () => toolResult(none)).getAddressGap()).toEqual(none);
+    for (const raw of [{ ...gap, extra: 1 }, { ...gap, gap_limit_needed: -1 }, { ...gap, last_paid_index: '398' }, { addresses_created: 1 }]) {
+      await expect(new PayApi(async () => toolResult(raw)).getAddressGap()).rejects.toMatchObject({ code: 'bad_response' });
+    }
+  });
+
   it('rejects an invoice-key list with unexpected fields', async () => {
     const leaky = new PayApi(async () => toolResult(invoiceKeyList([{ ...invoiceKey(), secret: 'x' } as never])));
     await expect(leaky.listInvoiceKeys()).rejects.toMatchObject({ code: 'bad_response' });

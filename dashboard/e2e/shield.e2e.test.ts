@@ -1,5 +1,5 @@
 // The spam shield in a real browser against a private service: the Overview
-// card calm, held up from the shield page, a guest passing the check on the
+// card calm (and the gap limit line), held up from the shield page, a guest passing the check on the
 // create page, the Abuse protection settings, and the address-reuse dialog.
 // Requires `just up` (relay and Electrum) and a service binary built with the
 // test-only `e2e-answers` feature (`DEADHOP_E2E_ANSWERS=1 just server` builds
@@ -102,6 +102,8 @@ describe.skipIf(!existsSync(chrome) || binary === null)('the spam shield in a re
     await hasText(page, 'Addresses created');
     await page.waitForSelector('section.shield-card.calm');
     await hasText(page, 'never reused');
+    // A new service has handed out no address yet: the usual gap limit is enough.
+    await hasText(page, 'wallet gap limit: 20 is enough');
     await both(page, '01-overview-calm');
     await both(page, '02-shield-card-calm', () => page.$('section.shield-card'));
   }, 180_000);

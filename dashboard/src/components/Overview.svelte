@@ -2,7 +2,7 @@
   import Loading from '@deadhop/network-ui/components/Loading.svelte';
   import { poll } from '@deadhop/network-ui/lib/poll';
   import type { ControlAction, PayApi } from '../lib/api';
-  import type { AdminInvoice, Health, InvoiceKeyList, Metrics, PrivacyAudit, Range, RelayHistory, Series, ShieldView } from '../lib/schemas';
+  import type { AddressGap, AdminInvoice, Health, InvoiceKeyList, Metrics, PrivacyAudit, Range, RelayHistory, Series, ShieldView } from '../lib/schemas';
   import { cutOff, daysAgo, invoiceCount, listUrls, nowSecs, npubOf, openCount, percent, relayState, relayTone, shortNpub, totalsOf } from '../lib/invoicekeys';
   import KeyChip from './KeyChip.svelte';
   import { statusLabel } from '@deadhop/network-ui/lib/format';
@@ -76,6 +76,10 @@
   let shield = $state<ShieldView | null>(null);
   /** Off once the first ask failed: an older service has no shield, and asking again would only show failures. */
   let askShield = true;
+  /** The gap limit a wallet on the account needs; null on a service that cannot say. */
+  let gap = $state<AddressGap | null>(null);
+  /** Off once the first ask failed, as for the shield. */
+  let askGap = true;
   let range = $state<Range>('week');
   /** The invoice keys, with their totals of all time and of the last 30 days; optional, so a failure leaves the figures out. */
   let keyLists = $state<{ all: InvoiceKeyList; recent: InvoiceKeyList } | null>(null);
@@ -132,7 +136,7 @@
 
   async function load(which: Range, key: string) {
     try {
-      const [health, metrics, series, day, all, recent, guard] = await Promise.all([
+      const [health, metrics, series, day, all, recent, guard, wide] = await Promise.all([
         api.getHealth(),
         api.getMetrics(),
         key === '' ? api.getSeries(which) : api.getSeries(which, key),
@@ -140,12 +144,16 @@
         optional(() => api.listInvoiceKeys()),
         optional(() => api.listInvoiceKeys(daysAgo(now(), 30))),
         askShield ? optional(() => api.getShield()) : null,
+        askGap ? optional(() => api.getAddressGap()) : null,
       ]);
       data = { health, metrics, series };
       history = day;
       // A refresh that fails keeps what the shield last said (a reused pool must not read as never reused).
       if (guard !== null) shield = guard;
       else if (shield === null) askShield = false;
+      // The same for the gap: a failed refresh keeps the last number.
+      if (wide !== null) gap = wide;
+      else if (gap === null) askGap = false;
       keyLists = all === null || recent === null ? null : { all, recent };
       error = '';
     } catch (e) {
@@ -505,6 +513,16 @@
         <span class="note-line reused"><span class="bad">{`${shield.pool.reused} reused`}</span> <span class="badge fail">addresses reused</span></span>
       {:else}
         <span class="note-line">never reused</span>
+      {/if}
+      {#if gap}
+        {#if gap.gap_limit_needed <= 20}
+          <span class="note-line">wallet gap limit: 20 is enough</span>
+        {:else if gap.gap_limit_needed <= 1000}
+          <span class="note-line">{`wallet gap limit: at least ${gap.gap_limit_needed}`}</span>
+        {:else}
+          <!-- Some wallets stop at 1000 (the Blockstream app). -->
+          <span class="note-line flagged">wallet gap limit: at least <span class="bad">{gap.gap_limit_needed}</span> <span class="badge fail">large gap</span></span>
+        {/if}
       {/if}
     </div>
   </section>

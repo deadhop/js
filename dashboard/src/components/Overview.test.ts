@@ -33,7 +33,7 @@ import {
 type Fn = ReturnType<typeof vi.fn>;
 
 function setup(
-  over: Partial<Record<'getHealth' | 'getMetrics' | 'getSeries' | 'getPrivacyAudit' | 'listInvoices' | 'control' | 'checkRelays' | 'getRelayHistory' | 'listInvoiceKeys' | 'getShield', Fn>> = {},
+  over: Partial<Record<'getHealth' | 'getMetrics' | 'getSeries' | 'getPrivacyAudit' | 'listInvoices' | 'control' | 'checkRelays' | 'getRelayHistory' | 'listInvoiceKeys' | 'getShield' | 'getAddressGap', Fn>> = {},
   props: { refreshMs?: number; onAudit?: Fn; onDrops?: Fn; onConnectivity?: Fn; onKeys?: Fn; onRelays?: Fn; copy?: Fn; confirm?: Fn } = {},
 ) {
   const api = {
@@ -602,6 +602,49 @@ describe('Overview', () => {
       await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
       await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
       expect(api.getShield).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the gap limit a wallet needs', () => {
+    const gap = (gap_limit_needed: number) => ({ addresses_created: 12, paid_addresses: 3, last_paid_index: 9, gap_limit_needed });
+
+    it('says the usual 20 is enough while it is', async () => {
+      setup({ getAddressGap: vi.fn().mockResolvedValue(gap(20)) });
+      await screen.findByText('wallet gap limit: 20 is enough');
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused wallet gap limit: 20 is enough');
+    });
+
+    it('names the gap limit to set once it is more than 20', async () => {
+      setup({ getAddressGap: vi.fn().mockResolvedValue(gap(21)) });
+      await screen.findByText('wallet gap limit: at least 21');
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused wallet gap limit: at least 21');
+    });
+
+    it('flags a gap past 1000, where some wallets stop', async () => {
+      setup({ getAddressGap: vi.fn().mockResolvedValue(gap(1001)) });
+      await screen.findByText('large gap');
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused wallet gap limit: at least 1001 large gap');
+      expect(screen.getByText('1001').className).toBe('bad');
+      expect(screen.getByText('large gap').className).toBe('badge fail');
+    });
+
+    it('keeps the last number when a refresh fails', async () => {
+      const api = setup({ getAddressGap: vi.fn().mockResolvedValueOnce(gap(140)).mockRejectedValue(new Error('timeout')) });
+      await screen.findByText('wallet gap limit: at least 140');
+      await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
+      await waitFor(() => expect(api.getAddressGap).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
+      expect(screen.getByText('wallet gap limit: at least 140')).toBeTruthy();
+    });
+
+    it('is left out, and not asked again, on a service without it', async () => {
+      const api = setup({ getAddressGap: vi.fn().mockRejectedValue(new Error('Unknown tool: get_address_gap')) });
+      await screen.findByRole('heading', { name: 'Serving. Dials out, never listens.' });
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused');
+      expect(screen.queryByRole('alert')).toBeNull();
+      await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
+      await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
+      expect(api.getAddressGap).toHaveBeenCalledTimes(1);
     });
   });
 });
