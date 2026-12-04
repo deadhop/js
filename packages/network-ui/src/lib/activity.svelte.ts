@@ -111,6 +111,7 @@ const LABELS: Record<string, string> = {
   check_relays: 'Checking the relays',
   control_service: 'Sending the command',
   create_invoice: 'Creating the invoice',
+  get_address_gap: 'Loading the gap limit',
   get_audit_log: 'Loading the audit log',
   get_health: 'Loading service health',
   get_info: 'Loading service details',
