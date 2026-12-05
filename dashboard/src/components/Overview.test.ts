@@ -28,12 +28,13 @@ import {
   series,
   shieldUp,
   shieldView,
+  recyclingView,
 } from '../test-helpers';
 
 type Fn = ReturnType<typeof vi.fn>;
 
 function setup(
-  over: Partial<Record<'getHealth' | 'getMetrics' | 'getSeries' | 'getPrivacyAudit' | 'listInvoices' | 'control' | 'checkRelays' | 'getRelayHistory' | 'listInvoiceKeys' | 'getShield' | 'getAddressGap', Fn>> = {},
+  over: Partial<Record<'getHealth' | 'getMetrics' | 'getSeries' | 'getPrivacyAudit' | 'listInvoices' | 'control' | 'checkRelays' | 'getRelayHistory' | 'listInvoiceKeys' | 'getShield' | 'getAddressGap' | 'getAddressRecycling', Fn>> = {},
   props: { refreshMs?: number; onAudit?: Fn; onDrops?: Fn; onConnectivity?: Fn; onKeys?: Fn; onRelays?: Fn; copy?: Fn; confirm?: Fn } = {},
 ) {
   const api = {
@@ -602,6 +603,41 @@ describe('Overview', () => {
       await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
       await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
       expect(api.getShield).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('address recycling', () => {
+    it('counts the addresses handed out again', async () => {
+      setup({ getAddressRecycling: vi.fn().mockResolvedValue(recyclingView({ counts: { handed_out: 2604, queued: 318 } })) });
+      await screen.findByText('2604 handed out again, never paid');
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused 2604 handed out again, never paid');
+    });
+
+    it('says nothing while none was handed out again', async () => {
+      const api = setup({ getAddressRecycling: vi.fn().mockResolvedValue(recyclingView()) });
+      await waitFor(() => expect(api.getAddressRecycling).toHaveBeenCalled());
+      await screen.findByText('Running');
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused');
+    });
+
+    it('keeps the last count when a refresh fails, and stops asking a service without it', async () => {
+      const api = setup({
+        getAddressRecycling: vi.fn().mockResolvedValueOnce(recyclingView({ counts: { handed_out: 1 } })).mockRejectedValue(new Error('timeout')),
+      });
+      await screen.findByText('1 handed out again, never paid');
+      await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
+      await waitFor(() => expect(api.getAddressRecycling).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
+      expect(screen.getByText('1 handed out again, never paid')).toBeTruthy();
+    });
+
+    it('is not asked again on a service without it', async () => {
+      const api = setup({ getAddressRecycling: vi.fn().mockRejectedValue(new Error('Unknown tool: get_address_recycling')) });
+      await screen.findByText('Running');
+      await fireEvent.click(screen.getByRole('button', { name: '24 hours' }));
+      await waitFor(() => expect(api.getSeries).toHaveBeenCalledWith('day'));
+      expect(api.getAddressRecycling).toHaveBeenCalledTimes(1);
+      expect(text('Addresses created')).toBe('Addresses created 12 never reused');
     });
   });
 

@@ -1,11 +1,14 @@
 <script lang="ts">
   import Loading from '@deadhop/network-ui/components/Loading.svelte';
-  import { POOL_ACK, type PayApi, type SettingsPatch, type ShieldPatch } from '../lib/api';
+  import { POOL_ACK, RECYCLE_UNPAID_ACK, type PayApi, type SettingsPatch, type ShieldPatch } from '../lib/api';
   import { ADMIN, assignmentProblem, dependents, relayKeysFor, relayKeysText, relayUsers, relaysOf, replacements, toggled } from '@deadhop/network-ui/lib/keys';
   import { i2pProxy, proxiesPatch } from '@deadhop/network-ui/lib/proxy';
-  import type { Settings, SettingsView, ShieldView } from '../lib/schemas';
+  import type { AddressRecycling as Recycling, Settings, SettingsView, ShieldView } from '../lib/schemas';
   import { shieldPatch, toForm, type ShieldForm } from '../lib/shield';
+  import AddressRecycling from './shield/AddressRecycling.svelte';
   import AddressReuse from './shield/AddressReuse.svelte';
+  import RecycleAll from './shield/RecycleAll.svelte';
+  import { afterExpiry } from '../lib/recycling';
   import ShieldSettings from './shield/ShieldSettings.svelte';
   import { proxyName, rulesProblem } from '@deadhop/network-ui/lib/routes';
   import I2pRegistries from '@deadhop/network-ui/components/I2pRegistries.svelte';
@@ -47,6 +50,11 @@
   /** The address reuse dialog is open. */
   let reusing = $state(false);
   let reuseError = $state('');
+  /** Address recycling; null on a service without it. */
+  let recycling = $state<Recycling | null>(null);
+  /** The dialog that turns on recycling of every unpaid address is open. */
+  let recyclingAll = $state(false);
+  let recycleError = $state('');
 
   function showShield(v: ShieldView) {
     shield = v;
@@ -84,6 +92,16 @@
     Promise.resolve()
       .then(() => api.getShield())
       .then(showShield, () => (shield = null));
+  });
+  // Address recycling has its own tools; an older service has none, and its card stays hidden.
+  $effect(() => {
+    if (section !== 'general') return;
+    Promise.resolve()
+      .then(() => api.getAddressRecycling())
+      .then(
+        (v) => (recycling = v),
+        () => (recycling = null),
+      );
   });
 
   const isOverridden = (name: string) => view!.overridden.includes(name);
@@ -208,6 +226,24 @@
     }
   }
 
+  /** Change address recycling right away, as address reuse does: it does not wait for the save bar. */
+  async function changeRecycling(update: Parameters<PayApi['updateAddressRecycling']>[0], done: string, inDialog = false) {
+    busy = true;
+    error = '';
+    notice = '';
+    recycleError = '';
+    try {
+      recycling = await api.updateAddressRecycling(update);
+      recyclingAll = false;
+      notice = done;
+    } catch (e) {
+      if (inDialog) recycleError = (e as Error).message;
+      else error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
   async function reset() {
     if (!confirm('Forget every setting changed here and use the values from the environment?')) return;
     await run(() => api.resetSettings(), 'Back to the environment values.');
@@ -327,6 +363,17 @@
         <h2 id="s-abuse" class="group-title">Abuse protection</h2>
         {#if shield && shieldForm}
           <ShieldSettings bind:form={shieldForm} />
+        {/if}
+
+        {#if recycling && view}
+          <AddressRecycling
+            view={recycling}
+            lateGraceSecs={view.settings.late_grace_secs}
+            {busy}
+            onSpam={(on) => changeRecycling({ spam: on }, on ? 'Spam addresses are recycled again.' : 'Spam addresses are no longer recycled.')}
+            onUnpaidOn={() => ((recycleError = ''), (recyclingAll = true))}
+            onUnpaidOff={() => changeRecycling({ unpaid: false }, 'Unpaid addresses are no longer recycled.')}
+          />
         {/if}
 
         <section class="card" aria-labelledby="s-limits">
@@ -502,6 +549,16 @@
     </div>
   </form>
 
+  {#if recyclingAll}
+    <!-- Only opened from the card, which needs both. -->
+    <RecycleAll
+      after={afterExpiry(view!.settings.late_grace_secs + recycling!.settings.quarantine_secs)}
+      {busy}
+      error={recycleError}
+      onConfirm={() => changeRecycling({ unpaid: true, acknowledge: RECYCLE_UNPAID_ACK }, 'Every unpaid address is recycled now.', true)}
+      onCancel={() => (recyclingAll = false)}
+    />
+  {/if}
   {#if reusing}
     <AddressReuse {busy} error={reuseError} onConfirm={startReuse} onCancel={() => (reusing = false)} />
   {/if}
