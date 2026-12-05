@@ -57,6 +57,10 @@ import {
   type ShieldView,
   AddressGapSchema,
   type AddressGap,
+  AddressRecyclingSchema,
+  type AddressRecycling,
+  AddressStorySchema,
+  type AddressStory,
 } from './schemas';
 
 export { ApiError, CONNECT_TIMEOUT_MS, toApiError, withTimeout } from '@deadhop/client';
@@ -126,6 +130,9 @@ export interface ShieldUpdate {
 export const POOL_ACK = 'addresses-are-public';
 
 export type AddressPoolInput = { enabled: false } | { enabled: true; size: number; acknowledge: typeof POOL_ACK };
+/** The acknowledgement that turns recycling of every unpaid address on (the server's `UNPAID_ACK`). */
+export const RECYCLE_UNPAID_ACK = 'late-payments-may-count-for-later-orders';
+export type RecyclingUpdate = { spam?: boolean; unpaid?: false } | { spam?: boolean; unpaid: true; acknowledge: typeof RECYCLE_UNPAID_ACK };
 
 export interface WipeInput {
   confirm: string;
@@ -279,6 +286,20 @@ export class PayApi extends InvoiceApi {
 
   getAddressGap(): Promise<AddressGap> {
     return this.call('get_address_gap', {}, AddressGapSchema);
+  }
+
+  // ---- Address recycling (an older service does not have it) ----
+
+  getAddressRecycling(): Promise<AddressRecycling> {
+    return this.call('get_address_recycling', {}, AddressRecyclingSchema);
+  }
+
+  updateAddressRecycling(update: RecyclingUpdate): Promise<AddressRecycling> {
+    return this.call('update_address_recycling', { ...update }, AddressRecyclingSchema);
+  }
+
+  getAddressStory(index: number): Promise<AddressStory> {
+    return this.call('get_address_story', { index }, AddressStorySchema);
   }
 }
 

@@ -3,7 +3,7 @@
   import Loading from '@deadhop/network-ui/components/Loading.svelte';
   import { poll } from '@deadhop/network-ui/lib/poll';
   import type { PayApi } from '../lib/api';
-  import type { AdminInvoice, Info, Invoice, InvoiceKeyInfo, Stats, Status } from '../lib/schemas';
+  import type { AddressStory, AdminInvoice, Info, Invoice, InvoiceKeyInfo, Stats, Status } from '../lib/schemas';
   import { shortNpub, totalsOf } from '../lib/invoicekeys';
   import KeyChip from './KeyChip.svelte';
   import { dropId, formatSats, formatShortTime, formatTime, shortKey, statusLabel } from '@deadhop/network-ui/lib/format';
@@ -43,6 +43,10 @@
   let pickedId = $state('');
   let creating = $state(false);
   let copied = $state('');
+  /** Every invoice on the shown drop's address, when the service can say; null otherwise. */
+  let story = $state<{ id: string; story: AddressStory } | null>(null);
+  /** Off once the first ask failed: an older service has no address story. */
+  let askStory = true;
 
   const FILTERS: [Status | '', string][] = [
     ['', 'All'],
@@ -64,6 +68,32 @@
   });
   /** The drop shown beside the list: the one picked, else the first one listed. */
   const picked = $derived(visible.find((i) => i.id === pickedId) ?? visible[0] ?? null);
+
+  // The shown drop's address story, asked for that drop only (never per row),
+  // and again only when another drop is shown, not on every refresh.
+  const shownId = $derived(picked?.id ?? '');
+  const shownIndex = $derived(picked?.index ?? 0);
+  $effect(() => {
+    const id = shownId;
+    const index = shownIndex;
+    if (id === '' || !askStory) return;
+    Promise.resolve()
+      .then(() => api.getAddressStory(index))
+      .then(
+        (st) => (story = { id, story: st }),
+        () => {
+          story = null;
+          askStory = false;
+        },
+      );
+  });
+
+  /** The invoice that had the shown drop's address before it, when the address was recycled. */
+  const earlier = $derived.by(() => {
+    if (picked === null || story === null || story.id !== picked.id) return null;
+    const from = story.story.invoices.find((i) => i.id === picked!.id)?.recycled_from ?? null;
+    return story.story.invoices.find((i) => i.id === from) ?? null;
+  });
 
   /** Progress of a drop: created, seen, confirmed. Done steps are solid; the one in transit is dashed. */
   function steps(inv: AdminInvoice): [string, string][] {
@@ -265,6 +295,19 @@
         </ol>
         <p>{sentence(picked)}</p>
       </div>
+      {#if earlier}
+        <div class="recycled-note" role="note">
+          <strong>This address was recycled.</strong>
+          <p>{`An earlier invoice had it first: made ${formatTime(earlier.created_at)}, for ${formatSats(earlier.amount_sat)}, and it expired unpaid.`}</p>
+          {#if picked.received_sat > 0 && picked.received_sat === earlier.amount_sat}
+            <p>{`The ${formatSats(picked.received_sat)} received here match that invoice's amount, so they may be a late payment for it rather than for this order.`}</p>
+          {/if}
+          <p class="hint">Before handing it out again, deadhop checked that the address had never received anything.</p>
+          {#if invoices.some((i) => i.id === earlier!.id)}
+            <button type="button" class="link" onclick={() => (pickedId = earlier!.id)}>Show the earlier invoice</button>
+          {/if}
+        </div>
+      {/if}
       <dl class="facts">
         <dt>Created</dt><dd>{formatTime(picked.created_at)}</dd>
         <dt>Expires</dt><dd>{formatTime(picked.expires_at)}</dd>
