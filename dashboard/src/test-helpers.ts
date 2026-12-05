@@ -2,7 +2,7 @@
 import { createBase58check } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2.js';
 import type { SetupStatus } from './lib/setup';
-import type { InvoiceKeyInfo, InvoiceKeyList, KeyTotals, ShieldSettings, ShieldStatus, ShieldView } from './lib/schemas';
+import type { AddressRecycling, AddressStory, InvoiceKeyInfo, InvoiceKeyList, KeyTotals, ShieldSettings, ShieldStatus, ShieldView, StoryInvoice } from './lib/schemas';
 import type { AdminInvoice, I2pLookup, AuditLog, Health, Info, KeyInfo, Invoice, Metrics, PrivacyAudit, ProxyCheck, ProxyPool, RelayHistory, RelayStats, Series, Settings, SettingsView, Stats } from './lib/schemas';
 
 export const ADDRESS = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
@@ -348,4 +348,33 @@ export function shieldUp(status: Partial<ShieldStatus> = {}, over: Partial<Omit<
     },
     over,
   );
+}
+
+/** Address recycling as `get_address_recycling` returns it: spam on, unpaid off, a week of quarantine. */
+export function recyclingView(over: { settings?: Partial<AddressRecycling['settings']>; counts?: Partial<AddressRecycling['counts']> } = {}): AddressRecycling {
+  const defaults = { spam: true, unpaid: false, quarantine_secs: 604_800 };
+  return {
+    settings: { ...defaults, ...over.settings },
+    defaults,
+    counts: { handed_out: 0, queued: 0, armed: 0, dropped: 0, ...over.counts },
+  };
+}
+
+/** One invoice of an address story. */
+export function storyInvoice(over: Partial<StoryInvoice> = {}): StoryInvoice {
+  return {
+    id: 'e'.repeat(32),
+    amount_sat: 18_000,
+    status: 'expired',
+    received_sat: 0,
+    created_at: 1_700_000_000,
+    expires_at: 1_700_003_600,
+    recycled_from: null,
+    ...over,
+  };
+}
+
+/** An address story, as `get_address_story` returns it. */
+export function addressStory(invoices: StoryInvoice[], queued: AddressStory['queued'] = null): AddressStory {
+  return { invoices, queued };
 }

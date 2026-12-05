@@ -397,3 +397,45 @@ export const AddressGapSchema = z.strictObject({
   gap_limit_needed: u32,
 });
 export type AddressGap = z.infer<typeof AddressGapSchema>;
+
+// ---- Address recycling -----------------------------------------------------
+// Its own tools (`get_address_recycling`, `update_address_recycling`,
+// `get_address_story`): an older service does not have them, and the parts
+// that use them stay hidden.
+
+export const RecycleSettingsSchema = z.strictObject({
+  /** Recycle the addresses of invoices made while the shield was up, never paid. */
+  spam: z.boolean(),
+  /** Recycle the address of any invoice never paid, after the quarantine. */
+  unpaid: z.boolean(),
+  /** For `unpaid`: seconds after the late grace before an address goes out again. */
+  quarantine_secs: count,
+});
+export type RecycleSettings = z.infer<typeof RecycleSettingsSchema>;
+
+export const AddressRecyclingSchema = z.strictObject({
+  settings: RecycleSettingsSchema,
+  defaults: RecycleSettingsSchema,
+  counts: z.strictObject({ handed_out: count, queued: count, armed: count, dropped: count }),
+});
+export type AddressRecycling = z.infer<typeof AddressRecyclingSchema>;
+
+export const StoryInvoiceSchema = z.strictObject({
+  id: z.string().max(128),
+  amount_sat: count,
+  status: StatusSchema,
+  received_sat: count,
+  created_at: unixTime,
+  expires_at: unixTime,
+  /** The invoice that had the address before this one, when it was recycled. */
+  recycled_from: z.string().max(128).nullable(),
+});
+export type StoryInvoice = z.infer<typeof StoryInvoiceSchema>;
+
+export const AddressStorySchema = z.strictObject({
+  /** Every invoice the address was given to, oldest first. */
+  invoices: z.array(StoryInvoiceSchema).max(10_000),
+  /** Its place in the recycling queue, if it is there. */
+  queued: z.strictObject({ rule: z.string().max(32), checked_at: unixTime.nullable(), dropped: z.boolean() }).nullable(),
+});
+export type AddressStory = z.infer<typeof AddressStorySchema>;
