@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrivateKeySigner } from '@contextvm/sdk';
-import { ApiError, LOOKUP_TIMEOUT_MS, POOL_ACK, PayApi, connect, probeService, toApiError, withTimeout } from './api';
+import { ApiError, LOOKUP_TIMEOUT_MS, POOL_ACK, PayApi, RECYCLE_UNPAID_ACK, connect, probeService, toApiError, withTimeout } from './api';
 import { activity } from '@deadhop/network-ui/lib/activity.svelte';
 import { CTXVM_KIND, PowError } from '@deadhop/client';
-import { ADMIN_PUBKEY, PUBKEY, adminInvoice, invoiceKey, invoiceKeyList, shopKey, audit, health, i2pLookup, relayHistory, info, invoice, metrics, privacyAudit, proxyCheck, series, settingsView, shieldUp, shieldView, stats, toolResult } from '../test-helpers';
+import { ADMIN_PUBKEY, PUBKEY, addressStory, adminInvoice, recyclingView, storyInvoice, invoiceKey, invoiceKeyList, shopKey, audit, health, i2pLookup, relayHistory, info, invoice, metrics, privacyAudit, proxyCheck, series, settingsView, shieldUp, shieldView, stats, toolResult } from '../test-helpers';
 
 const mocks = vi.hoisted(() => ({
   transports: [] as Array<{ options: Record<string, unknown> }>,
@@ -233,6 +233,29 @@ describe('PayApi', () => {
     expect(await new PayApi(async () => toolResult(none)).getAddressGap()).toEqual(none);
     for (const raw of [{ ...gap, extra: 1 }, { ...gap, gap_limit_needed: -1 }, { ...gap, last_paid_index: '398' }, { addresses_created: 1 }]) {
       await expect(new PayApi(async () => toolResult(raw)).getAddressGap()).rejects.toMatchObject({ code: 'bad_response' });
+    }
+  });
+
+  it('calls the recycling tools with exactly their arguments and checks what comes back', async () => {
+    const view = recyclingView({ counts: { handed_out: 3, queued: 2 } });
+    const story = addressStory([storyInvoice(), storyInvoice({ id: 'f'.repeat(32), status: 'pending', recycled_from: 'e'.repeat(32) })], { rule: 'spam', checked_at: null, dropped: false });
+    const caller = vi.fn(async (name: string) => toolResult(name === 'get_address_story' ? story : view));
+    const api = new PayApi(caller);
+    expect(await api.getAddressRecycling()).toEqual(view);
+    await api.updateAddressRecycling({ spam: false });
+    await api.updateAddressRecycling({ unpaid: true, acknowledge: RECYCLE_UNPAID_ACK });
+    expect(await api.getAddressStory(214)).toEqual(story);
+    expect(caller.mock.calls).toEqual([
+      ['get_address_recycling', {}],
+      ['update_address_recycling', { spam: false }],
+      ['update_address_recycling', { unpaid: true, acknowledge: 'late-payments-may-count-for-later-orders' }],
+      ['get_address_story', { index: 214 }],
+    ]);
+    for (const raw of [{ ...view, extra: 1 }, { ...view, counts: { ...view.counts, handed_out: -1 } }, { ...view, settings: { ...view.settings, spam: 'yes' } }]) {
+      await expect(new PayApi(async () => toolResult(raw)).getAddressRecycling()).rejects.toMatchObject({ code: 'bad_response' });
+    }
+    for (const raw of [{ ...story, extra: 1 }, { ...story, invoices: [{ ...storyInvoice(), status: 'lost' }] }, { invoices: [] }]) {
+      await expect(new PayApi(async () => toolResult(raw)).getAddressStory(1)).rejects.toMatchObject({ code: 'bad_response' });
     }
   });
 

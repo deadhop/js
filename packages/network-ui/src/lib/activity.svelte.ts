@@ -112,6 +112,8 @@ const LABELS: Record<string, string> = {
   control_service: 'Sending the command',
   create_invoice: 'Creating the invoice',
   get_address_gap: 'Loading the gap limit',
+  get_address_recycling: 'Loading address recycling',
+  get_address_story: 'Loading the address history',
   get_audit_log: 'Loading the audit log',
   get_health: 'Loading service health',
   get_info: 'Loading service details',
@@ -127,6 +129,7 @@ const LABELS: Record<string, string> = {
   remove_operator: 'Removing an operator',
   reset_settings: 'Resetting settings',
   resolve_i2p_name: 'Looking up an I2P name',
+  update_address_recycling: 'Saving address recycling',
   update_settings: 'Saving settings',
   wipe_database: 'Wiping the database',
 };

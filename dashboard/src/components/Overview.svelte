@@ -2,7 +2,7 @@
   import Loading from '@deadhop/network-ui/components/Loading.svelte';
   import { poll } from '@deadhop/network-ui/lib/poll';
   import type { ControlAction, PayApi } from '../lib/api';
-  import type { AddressGap, AdminInvoice, Health, InvoiceKeyList, Metrics, PrivacyAudit, Range, RelayHistory, Series, ShieldView } from '../lib/schemas';
+  import type { AddressGap, AddressRecycling, AdminInvoice, Health, InvoiceKeyList, Metrics, PrivacyAudit, Range, RelayHistory, Series, ShieldView } from '../lib/schemas';
   import { cutOff, daysAgo, invoiceCount, listUrls, nowSecs, npubOf, openCount, percent, relayState, relayTone, shortNpub, totalsOf } from '../lib/invoicekeys';
   import KeyChip from './KeyChip.svelte';
   import { statusLabel } from '@deadhop/network-ui/lib/format';
@@ -80,6 +80,10 @@
   let gap = $state<AddressGap | null>(null);
   /** Off once the first ask failed, as for the shield. */
   let askGap = true;
+  /** Address recycling; null on a service without it. */
+  let recycling = $state<AddressRecycling | null>(null);
+  /** Off once the first ask failed, as for the shield. */
+  let askRecycling = true;
   let range = $state<Range>('week');
   /** The invoice keys, with their totals of all time and of the last 30 days; optional, so a failure leaves the figures out. */
   let keyLists = $state<{ all: InvoiceKeyList; recent: InvoiceKeyList } | null>(null);
@@ -136,7 +140,7 @@
 
   async function load(which: Range, key: string) {
     try {
-      const [health, metrics, series, day, all, recent, guard, wide] = await Promise.all([
+      const [health, metrics, series, day, all, recent, guard, wide, recycled] = await Promise.all([
         api.getHealth(),
         api.getMetrics(),
         key === '' ? api.getSeries(which) : api.getSeries(which, key),
@@ -145,6 +149,7 @@
         optional(() => api.listInvoiceKeys(daysAgo(now(), 30))),
         askShield ? optional(() => api.getShield()) : null,
         askGap ? optional(() => api.getAddressGap()) : null,
+        askRecycling ? optional(() => api.getAddressRecycling()) : null,
       ]);
       data = { health, metrics, series };
       history = day;
@@ -154,6 +159,8 @@
       // The same for the gap: a failed refresh keeps the last number.
       if (wide !== null) gap = wide;
       else if (gap === null) askGap = false;
+      if (recycled !== null) recycling = recycled;
+      else if (recycling === null) askRecycling = false;
       keyLists = all === null || recent === null ? null : { all, recent };
       error = '';
     } catch (e) {
@@ -513,6 +520,9 @@
         <span class="note-line reused"><span class="bad">{`${shield.pool.reused} reused`}</span> <span class="badge fail">addresses reused</span></span>
       {:else}
         <span class="note-line">never reused</span>
+      {/if}
+      {#if recycling && recycling.counts.handed_out > 0}
+        <span class="note-line">{`${recycling.counts.handed_out} handed out again, never paid`}</span>
       {/if}
       {#if gap}
         {#if gap.gap_limit_needed <= 20}
