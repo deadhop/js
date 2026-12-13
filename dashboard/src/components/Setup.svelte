@@ -4,6 +4,7 @@
   import type { Nip07 } from '@deadhop/client';
   import { untrack } from 'svelte';
   import { nip19 } from 'nostr-tools';
+  import { PLATFORM_SETTINGS_PLACE } from '../lib/platformcopy';
   import { shortKey } from '@deadhop/network-ui/lib/format';
   import * as passkeys from '../lib/passkey';
   import {
@@ -243,8 +244,9 @@
           <span class="muted">{electrumGiven ? 'About 5 minutes.' : 'About 5 minutes. Have your Electrum server address ready.'}</span>
         </div>
         <p class="muted foot">
-          Already have your settings? Set them on the host and restart the service; this page turns into the sign-in once it is serving. Its log lists
-          what is still missing.
+          {packaged
+            ? `Already have your settings? Enter them in ${PLATFORM_SETTINGS_PLACE[packaged]}; this page turns into the sign-in once it is serving.`
+            : 'Already have your settings? Set them on the host and restart the service; this page turns into the sign-in once it is serving. Its log lists what is still missing.'}
         </p>
       </section>
     {:else}

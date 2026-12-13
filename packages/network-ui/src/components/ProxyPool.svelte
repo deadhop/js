@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { NetworkApi } from '../lib/network-api';
+  import { HOST_WORDING, type HostWording } from '../lib/hostwording';
   import { I2P_PORT, MAX_PROXIES, buildProxy, editedUrl, i2pProxy, i2pRule, i2pRuleIndex, isNew, newEntry, parseProxy, type ProxyFields, type ProxyKind } from '../lib/proxy';
   import { MAX_RULES, POLICIES, destination, keysUsing, proxyName, usedBy } from '../lib/routes';
   import { defaultGroup, groupStateText, keyLabel } from '../lib/routeview';
@@ -16,6 +17,7 @@
     pool,
     locked,
     registriesAt = 'under Settings',
+    wording = HOST_WORDING,
   }: {
     api: NetworkApi;
     /** The service's keys. */
@@ -30,6 +32,8 @@
     locked: boolean;
     /** Where the page keeps the I2P name registries, as words that end the sentence "… are looked up is …". */
     registriesAt?: string;
+    /** Where the proxies are locked, and the proxy a new entry starts as: the host's own, or a node platform's. */
+    wording?: HostWording;
   } = $props();
 
   const full = $derived(proxies.list.length >= MAX_PROXIES);
@@ -52,7 +56,7 @@
   let notice = $state('');
 
   function create() {
-    draft = { index: null, name: '', fields: { ...parseProxy(''), kind: 'socks5', host: '127.0.0.1', port: '9050' } };
+    draft = { index: null, name: '', fields: { ...parseProxy(''), kind: 'socks5', host: wording.newProxy.host, port: wording.newProxy.port } };
     draftError = '';
   }
 
@@ -171,11 +175,11 @@
   </div>
   <p class="hint">
     Only relay traffic uses a proxy; the Electrum server is always reached directly. SOCKS5 resolves names at the proxy, so <span class="mono">.onion</span> relays
-    work through Tor. A key that can change these settings can learn this service's IP address: set <span class="mono">DEADHOP_PROXY_LOCKED=true</span> on the host
-    to make them host-only.
+    work through Tor. A key that can change these settings can learn this service's IP address:
+    {#if wording.lockSetting}set <span class="mono">{wording.lockSetting}</span> on the host to make them host-only.{:else}{wording.howToLock}{/if}
   </p>
   {#if locked}
-    <p class="note" role="status">Locked on the host (DEADHOP_PROXY_LOCKED). These settings can only be changed there.</p>
+    <p class="note" role="status">{wording.proxiesLocked}</p>
   {/if}
 
   <label class="check transparent-toggle">
@@ -249,7 +253,7 @@
                 <p class="hint">Your I2P router's HTTP proxy, usually port 4444. I2P names are looked up through it. Only rules that name it send relays through it.</p>
               {/if}
             </div>
-            <div class="field"><label for="proxy-host">Host</label><input id="proxy-host" class="mono" bind:value={draft.fields.host} placeholder="127.0.0.1" /></div>
+            <div class="field"><label for="proxy-host">Host</label><input id="proxy-host" class="mono" bind:value={draft.fields.host} placeholder={wording.newProxy.host} /></div>
             <div class="field"><label for="proxy-port">Port</label><input id="proxy-port" class="mono" bind:value={draft.fields.port} inputmode="numeric" placeholder="9050" /></div>
             <div class="field"><label for="proxy-user">User name</label><input id="proxy-user" bind:value={draft.fields.username} autocomplete="off" /></div>
             <div class="field">

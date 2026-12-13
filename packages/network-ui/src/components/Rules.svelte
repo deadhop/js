@@ -1,5 +1,6 @@
 <script lang="ts">
   import { move } from '../lib/proxy';
+  import { HOST_WORDING, type HostWording } from '../lib/hostwording';
   import { MAX_RULES, POLICIES, destination, fallbackText, firstRule, newRule } from '../lib/routes';
   import { keyLabel } from '../lib/routeview';
   import type { Destination, KeyInfo, ProxyPool, Rule, NetworkSettings } from '../lib/schemas';
@@ -15,6 +16,7 @@
     dashboardRelays,
     locked,
     onproxies,
+    wording = HOST_WORDING,
   }: {
     keys: KeyInfo[];
     form: Pick<NetworkSettings, 'relays' | 'relay_keys' | 'proxies'>;
@@ -24,6 +26,8 @@
     locked: boolean;
     /** Open the Proxies view (where the offline policy is). */
     onproxies: () => void;
+    /** Where the proxies are locked: the host's own, or a node platform's. */
+    wording?: HostWording;
   } = $props();
 
   let editing = $state<{ index: number | null; rule: Rule } | null>(null);
@@ -80,7 +84,7 @@
     Rules are checked from the top. The first one that matches a relay decides its route, so put narrow rules above broad ones. A relay that matches none goes by the default
     route, the last row: change it there.
   </p>
-  {#if locked}<p class="note" role="status">Locked on the host (DEADHOP_PROXY_LOCKED). Rules can only be changed there.</p>{/if}
+  {#if locked}<p class="note" role="status">{wording.rulesLocked}</p>{/if}
 
   {#if editing !== null}
     <RuleEditor rule={editing.rule} index={editing.index} {keys} {form} {pool} {dashboardRelays} onsave={put} oncancel={() => (editing = null)} />

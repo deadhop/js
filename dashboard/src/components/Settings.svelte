@@ -327,14 +327,14 @@
     {:else}
       <p class="eyebrow">Settings</p>
       <h1>How the service behaves</h1>
-      <p class="muted">Changes are saved as overrides on top of the host's environment. Every change is a signed, one-time request and goes into the audit log.</p>
+      <p class="muted">{`Changes are saved as overrides on top of ${view?.platform ? `${view.platform.settings_place}` : "the host's environment"}.`} Every change is a signed, one-time request and goes into the audit log.</p>
     {/if}
   </div>
   {#if view}
     <div class="page-actions">
       {#if view.overridden.length > 0}<span class="badge detected">{`${view.overridden.length} overridden`}</span>{/if}
       {#if section === 'general'}
-        <button type="button" onclick={reset} disabled={busy || view.overridden.length === 0}>Reset to environment</button>
+        <button type="button" onclick={reset} disabled={busy || view.overridden.length === 0}>{view.platform ? `Reset to ${view.platform.name}'s settings` : 'Reset to environment'}</button>
       {/if}
     </div>
   {/if}
@@ -512,10 +512,16 @@
 
       <section class="card host-only" aria-labelledby="s-host">
         <div class="card-head">
-          <h2 id="s-host">Fixed on the host</h2>
-          <span class="badge expired">host-only</span>
+          <h2 id="s-host">{view.platform ? `Set by ${view.platform.name}` : 'Fixed on the host'}</h2>
+          <span class="badge expired">{view.platform ? 'package' : 'host-only'}</span>
         </div>
-        <p class="hint">Nothing that decides where money goes can be changed from here: the wallet key, network, Electrum server and data directory are set on the host.</p>
+        {#if view.platform}
+          <p class="hint">
+            {`Nothing that decides where money goes can be changed from here: ${view.platform.name} sets the network and the Electrum server${view.platform.indexer_place ? ` (${view.platform.indexer_place})` : ''}, and your account key is in ${view.platform.settings_place}.`}
+          </p>
+        {:else}
+          <p class="hint">Nothing that decides where money goes can be changed from here: the wallet key, network, Electrum server and data directory are set on the host.</p>
+        {/if}
         <dl class="grid2 fixed">
           <div class="field"><dt>Network</dt><dd class="field-box">{view.fixed.network}</dd></div>
           <div class="field">

@@ -272,7 +272,7 @@ export function fallbackText(f: Fallback, p: Pick<ProxySettings, 'list' | 'group
 /** The offline policies, and whether each connects straight. */
 export const POLICIES: { value: OfflinePolicy; title: string; text: string; clearnet: boolean }[] = [
   { value: 'kill_switch', title: 'Kill switch', text: 'Disconnect those relays. They stay off until a proxy is back.', clearnet: false },
-  { value: 'admin_only', title: 'Operators only', text: 'Connect straight, but answer operators only, so the proxies can be repaired (unless they are locked on the host).', clearnet: true },
+  { value: 'admin_only', title: 'Operators only', text: 'Connect straight, but answer operators only, so the proxies can be repaired (unless they are locked).', clearnet: true },
   { value: 'invoicing_only', title: 'Invoicing only', text: 'Connect straight and keep invoicing on. Operators are not served, so nothing can be managed.', clearnet: true },
   { value: 'open', title: 'Carry on', text: 'Connect straight and serve everyone as usual.', clearnet: true },
 ];

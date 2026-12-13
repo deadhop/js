@@ -1,3 +1,4 @@
+import { hostWording, type HostWording } from '../lib/hostwording';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import ProxyPool from './ProxyPool.svelte';
@@ -12,12 +13,12 @@ const status = (e: ProxyEntry, over: Partial<Pool['proxies'][number]> = {}): Poo
 });
 const i2pRule = (to: Rule['to']): Rule => ({ name: '', match: ['*.i2p'], keys: [], to, fallback: 'offline' });
 
-function setup(over: Partial<ProxySettings> = {}, opts: { pool?: Pool | null; locked?: boolean; live?: ProxySettings; registriesAt?: string; keys?: KeyInfo[] } = {}) {
+function setup(over: Partial<ProxySettings> = {}, opts: { pool?: Pool | null; locked?: boolean; live?: ProxySettings; registriesAt?: string; keys?: KeyInfo[]; wording?: HostWording } = {}) {
   // The form settings the parent hands over are deeply reactive, and the view changes them in place.
   const proxies: ProxySettings = $state({ ...settings().proxies, ...over });
   const live = opts.live ?? { ...settings().proxies, ...over, list: [...(over.list ?? [])] };
   const api = { checkProxy: vi.fn().mockResolvedValue(proxyCheck()) };
-  render(ProxyPool, { props: { api: api as unknown as NetworkApi, keys: opts.keys ?? keyInfos(), proxies, live, pool: opts.pool ?? null, locked: opts.locked ?? false, ...(opts.registriesAt === undefined ? {} : { registriesAt: opts.registriesAt }) } });
+  render(ProxyPool, { props: { api: api as unknown as NetworkApi, keys: opts.keys ?? keyInfos(), proxies, live, pool: opts.pool ?? null, locked: opts.locked ?? false, ...(opts.registriesAt === undefined ? {} : { registriesAt: opts.registriesAt }), ...(opts.wording === undefined ? {} : { wording: opts.wording }) } });
   return { api, proxies };
 }
 
@@ -353,6 +354,21 @@ describe('a transparent proxy', () => {
     await fireEvent.click(toggle);
     expect(proxies.transparent).toBe(false);
     expect(names()).toEqual(['tor', 'Unnamed proxy']);
+  });
+});
+
+describe('on a node platform', () => {
+  const wording = hostWording({ name: 'StartOS', settings_place: 'deadhop payments, Actions, Configure', tor_proxy: 'socks5://10.0.3.1:9050', use_tor: true });
+  it("says where Relays through Tor locks the proxies, and starts a new one at the platform's Tor", async () => {
+    setup({}, { wording });
+    expect(document.querySelector('.hint')!.textContent).toContain("turn on Relays through Tor in deadhop payments, Actions, Configure to use StartOS's Tor and lock them.");
+    expect(document.querySelector('.hint')!.textContent).not.toContain('DEADHOP_PROXY_LOCKED');
+    await fireEvent.click(button('Create proxy'));
+    expect((document.getElementById('proxy-host') as HTMLInputElement).value).toBe('10.0.3.1');
+  });
+  it('names the setting that locked them', () => {
+    setup({ list: TWO() }, { locked: true, wording });
+    expect(screen.getByRole('status').textContent).toContain('To change the proxies here, turn off Relays through Tor in deadhop payments, Actions, Configure.');
   });
 });
 

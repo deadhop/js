@@ -103,6 +103,19 @@ import {
   shortText,
 } from '@deadhop/network-ui/schemas';
 
+/** The node platform whose package runs the service (umbrelOS, StartOS), as the service reports it. */
+export const PlatformSchema = z.strictObject({
+  id: z.enum(['umbrel', 'startos']),
+  name: z.string().max(40),
+  machine: z.string().max(20),
+  settings_place: z.string().max(200),
+  indexer_place: z.string().max(200).nullable(),
+  electrum_on_device: z.string().max(40).nullable(),
+  tor_proxy: z.string().max(300).nullable(),
+  use_tor: z.boolean(),
+});
+export type PlatformView = z.infer<typeof PlatformSchema>;
+
 export const HealthSchema = z.strictObject({
   service: z.strictObject({
     version: z.string().max(40),
@@ -136,6 +149,7 @@ export const HealthSchema = z.strictObject({
     last_backup_at: unixTime.nullable(),
   }),
   warnings: z.array(shortText).max(20),
+  platform: PlatformSchema.optional(),
 });
 export type Health = z.infer<typeof HealthSchema>;
 
@@ -241,6 +255,7 @@ export const SettingsViewSchema = z.strictObject({
   operators: z.array(OperatorSchema).max(200),
   restart_pending: z.boolean(),
   warnings: z.array(shortText).max(20),
+  platform: PlatformSchema.optional(),
 });
 export type SettingsView = z.infer<typeof SettingsViewSchema>;
 
