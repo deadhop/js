@@ -120,12 +120,12 @@
               <tr>
                 <td class="mono"><span title={op.pubkey}>{shortKey(op.pubkey)}</span></td>
                 <td>{op.label}</td>
-                <td><span class={op.source === 'dashboard' ? 'badge' : 'badge expired'}>{op.source === 'dashboard' ? 'dashboard' : 'from DEADHOP_ADMINS'}</span></td>
+                <td><span class={op.source === 'dashboard' ? 'badge' : 'badge expired'}>{op.source === 'dashboard' ? 'dashboard' : view.platform ? `from ${view.platform.name}` : 'from DEADHOP_ADMINS'}</span></td>
                 <td class="num">
                   {#if op.source === 'dashboard'}
                     <button class="bad" onclick={() => removeOperator(op.pubkey)} disabled={busy} aria-label={`Remove operator ${op.pubkey}`}>Remove</button>
                   {:else}
-                    <span class="hint inline">Remove on the host</span>
+                    <span class="hint inline">{view.platform ? `Remove in ${view.platform.settings_place}` : 'Remove on the host'}</span>
                   {/if}
                 </td>
               </tr>
@@ -134,7 +134,7 @@
         </table>
       </div>
       <p class="hint pad">
-        Keys from <span class="mono">DEADHOP_ADMINS</span> can only be removed on the host. Without any, the last dashboard operator cannot be removed: a service
+        Keys from <span class="mono">DEADHOP_ADMINS</span> can only be removed {view.platform ? `in ${view.platform.settings_place}` : 'on the host'}. Without any, the last dashboard operator cannot be removed: a service
         with no operator could never be managed again.
       </p>
     </section>

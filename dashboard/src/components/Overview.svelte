@@ -234,6 +234,13 @@
     return score >= 90 ? 'ok' : score >= 60 ? 'warn' : 'bad';
   }
 
+  /** The finding that costs the most points and says how to fix it, as one line. */
+  function topFix(a: PrivacyAudit): string {
+    const open = a.checks.filter((c) => (c.result === 'fail' || c.result === 'to_fix') && c.fix);
+    const top = open.reduce<(typeof open)[number] | null>((best, c) => (best === null || c.points > best.points ? c : best), null);
+    return top ? `${top.title}. ${top.fix}` : '';
+  }
+
   function fixes(a: PrivacyAudit): string {
     const n = a.checks.filter((c) => c.result === 'fail' || c.result === 'to_fix').length;
     return n === 0 ? 'Nothing to fix' : `${n} thing${n === 1 ? '' : 's'} to fix`;
@@ -386,6 +393,7 @@
           <span class="lbl">Privacy score</span>
           <span class={`big ${tone(audit.score)}`}>{fixes(audit)}</span>
           <span class="note-line">{`${audit.checked} of ${audit.total} checks could run here.`}</span>
+          {#if topFix(audit)}<span class="note-line">{topFix(audit)}</span>{/if}
           <span class="go">Open the audit →</span>
         </span>
       </button>
@@ -437,7 +445,9 @@
     {#if health.chain.watch_errors > 0}
       <p class="error">{`${health.chain.watch_errors} invoice${health.chain.watch_errors === 1 ? '' : 's'} could not be read from the chain.`}</p>
     {/if}
-    {#if !health.chain.backend_local}
+    {#if health.platform?.electrum_on_device}
+      <p class="hint">{`${health.platform.name}'s own ${health.platform.electrum_on_device}, on this ${health.platform.machine}.`}</p>
+    {:else if !health.chain.backend_local}
       <p class="hint">The Electrum server is not on this machine.</p>
     {/if}
   </section>

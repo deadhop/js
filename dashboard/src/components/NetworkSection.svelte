@@ -13,6 +13,7 @@
   import KeyLegend from '@deadhop/network-ui/components/KeyLegend.svelte';
   import RelayMatrix from '@deadhop/network-ui/components/RelayMatrix.svelte';
   import ProxyPool from '@deadhop/network-ui/components/ProxyPool.svelte';
+  import { hostWording } from '@deadhop/network-ui/lib/hostwording';
   import RouteMap from '@deadhop/network-ui/components/RouteMap.svelte';
   import Rules from '@deadhop/network-ui/components/Rules.svelte';
 
@@ -293,7 +294,7 @@
       <RouteMap {keys} live={view.settings} pool={health.proxy_pool} />
     {/if}
   {:else if netView === 'rules'}
-    <Rules {keys} {form} pool={health?.proxy_pool ?? null} {dashboardRelays} locked={view.fixed.proxy_locked} onproxies={() => (netView = 'proxies')} />
+    <Rules {keys} {form} pool={health?.proxy_pool ?? null} {dashboardRelays} locked={view.fixed.proxy_locked} onproxies={() => (netView = 'proxies')} wording={hostWording(view.platform)} />
   {:else if netView === 'relays'}
   <section class="card" aria-labelledby="s-conn">
     <div class="card-head">
@@ -351,5 +352,5 @@
   </section>
 
   {:else}
-    <ProxyPool {api} {keys} proxies={form.proxies} live={view.settings.proxies} pool={health?.proxy_pool ?? null} locked={view.fixed.proxy_locked} />
+    <ProxyPool {api} {keys} proxies={form.proxies} live={view.settings.proxies} pool={health?.proxy_pool ?? null} locked={view.fixed.proxy_locked} wording={hostWording(view.platform)} />
   {/if}

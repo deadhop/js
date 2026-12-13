@@ -125,7 +125,7 @@
   </div>
   <p class="hint">
     Written on the service host, next to the database in its <span class="mono">backups</span> folder; the newest 10 are kept. There is no download: the
-    service has no web server, so copy them off the host yourself.
+    service has no web server, so {health?.platform ? `${health.platform.name} backups include this folder.` : 'copy them off the host yourself.'}
   </p>
   {#if backupsError}<p class="error">{backupsError}</p>{/if}
   {#if backups?.length === 0}
