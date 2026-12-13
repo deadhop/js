@@ -1,5 +1,9 @@
 # deadhop console
 
+> **Beta.** deadhop and the console are beta software, and there could be bugs. They have only been tested with
+> small amounts: start small, with sums you can afford to lose. Known problems are in the
+> [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
+
 A standalone page for managing the network settings of a deadhop service: its
 relays, which keys use them, relay names, proxies, routing rules and I2P name
 registries. It uses the same network views as the dashboard

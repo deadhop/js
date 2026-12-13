@@ -1,5 +1,9 @@
 # @deadhop/react
 
+> **Beta.** deadhop and this package are beta software, and there could be bugs. They have only been tested with
+> small amounts: start small, with sums you can afford to lose. Known problems are in the
+> [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
+
 `PayButton`, `InvoiceForm`, `Invoice` and the headless `useCheckout` hook for React 18
 and 19 (`'use client'` included, so they work in Next.js), for taking on-chain bitcoin
 payments through a [deadhop](https://github.com/deadhop/server#readme) service.

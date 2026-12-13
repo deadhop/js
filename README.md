@@ -17,6 +17,11 @@ Pay buttons and invoices for your app, and the dashboard and console for running
 
 </div>
 
+> [!WARNING]
+> **Beta.** deadhop is beta software, and there could be bugs. It has only been tested with
+> small amounts: start small, with sums you can afford to lose. Known problems are in the
+> [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
+
 A deadhop service has no web address. Your page reaches it through Nostr relays, with nothing
 but the service's public key and a relay it listens on. These packages handle that
 connection, the proof of work a public invoice needs, and the invoice's life from
