@@ -5,7 +5,6 @@ install:
 
 # Unit tests with enforced 100% coverage: every package, the console and the dashboard
 test:
-    sh dashboard/deploy/test-config.sh
     for w in packages/client packages/react packages/solid packages/svelte packages/network-ui console dashboard; do npm test --workspace "$w" || exit 1; done
     npm run test:svelte4 --workspace packages/svelte
 

@@ -190,11 +190,11 @@ export function settings(a: Answers): [string, string][] {
 
 // ---- Formats ----
 
-export const FORMATS = ['env', 'raw', 'compose', 'systemd', 'shell', 'kubernetes'] as const;
+export const FORMATS = ['env', 'coolify', 'compose', 'systemd', 'shell', 'kubernetes'] as const;
 export type Format = (typeof FORMATS)[number];
 export const FORMAT_LABELS: Record<Format, string> = {
   env: '.env / Docker Compose',
-  raw: 'Environment variables',
+  coolify: 'Coolify',
   compose: 'compose environment:',
   systemd: 'systemd',
   shell: 'Shell export',
@@ -202,7 +202,7 @@ export const FORMAT_LABELS: Record<Format, string> = {
 };
 export const FORMAT_HINTS: Record<Format, string> = {
   env: 'Save as .env next to compose.yaml, then run docker compose up -d.',
-  raw: "For platforms that accept one literal NAME=value per line.",
+  coolify: "Paste into the resource's Environment Variables, in the Developer view, then redeploy.",
   compose: 'Save as compose.override.yaml next to compose.yaml; Compose merges it. Only the deadhop service gets these: with the wallet service, prefer .env.',
   systemd: 'Put in a drop-in (systemctl edit deadhop), then systemctl restart deadhop.',
   shell: 'Run before starting the deadhop binary, in the same shell.',
@@ -221,7 +221,7 @@ export function render(pairs: [string, string][], format: Format): string {
   switch (format) {
     case 'env':
       return ['# deadhop settings, made by the setup page', ...pairs.map(([k, v]) => `${k}=${plain(v) ? v : dq(dollars(v))}`)].join('\n') + '\n';
-    case 'raw':
+    case 'coolify':
       return pairs.map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
     case 'compose':
       return ['services:', '  deadhop:', '    environment:', ...pairs.map(([k, v]) => `      ${k}: ${JSON.stringify(dollars(v))}`)].join('\n') + '\n';
@@ -246,7 +246,7 @@ export function render(pairs: [string, string][], format: Format): string {
 
 /** File name for the download of `format`. */
 export const fileName = (format: Format): string =>
-  ({ env: '.env', raw: 'deadhop.env', compose: 'compose.override.yaml', systemd: 'deadhop.conf', shell: 'deadhop.sh', kubernetes: 'deadhop-settings.yaml' })[format];
+  ({ env: '.env', coolify: 'deadhop.env', compose: 'compose.override.yaml', systemd: 'deadhop.conf', shell: 'deadhop.sh', kubernetes: 'deadhop-settings.yaml' })[format];
 
 // ---- Node platforms ----
 

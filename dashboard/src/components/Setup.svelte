@@ -383,7 +383,6 @@
             </div>
             <h2>Relays</h2>
             <p class="hint">The only way in or out of the service. You can change them later from the dashboard.</p>
-            <p>These are the service’s relays. Configure the dashboard separately with DEADHOP_DASHBOARD_RELAYS. Only include addresses everyone who can open the page may see.</p>
             <ul class="relays">
               {#each a.relays as r (r)}
                 <li><span class="mono grow">{r}</span><button class="sm link bad" aria-label={`Remove ${r}`} onclick={() => (a.relays = a.relays.filter((x) => x !== r))}>Remove</button></li>

@@ -49,14 +49,13 @@ At start it writes `config.json` from the environment, and refuses to start on b
 | --- | --- |
 | `DEADHOP_SERVER_PUBKEY` | The invoices key; otherwise read from `/public/server.pubkey` (shared volume with the service) |
 | `DEADHOP_ADMIN_PUBKEY` | The administration key; otherwise `/public/admin.pubkey` |
-| `DEADHOP_DASHBOARD_RELAYS` | Required list approved for every visitor to the page |
-| `DEADHOP_DASHBOARD_ADMIN_RELAYS` | Only for a separate, access-controlled dashboard with `DEADHOP_DASHBOARD_OPERATOR_ONLY=true` |
+| `DEADHOP_DASHBOARD_RELAYS` | Comma-separated relays for the page; falls back to `DEADHOP_RELAYS` |
+| `DEADHOP_DASHBOARD_ADMIN_RELAYS` | Optional: the administration key's relays, if they differ |
 | `DEADHOP_DASHBOARD_PLATFORM` | Optional: `umbrel` or `startos`, set by those platforms' packages; the setup page then names that platform's settings form instead of a `.env` |
 
-The browser reads only the hosted list. Change it before removing a relay it needs.
-The operator flag permits publishing administration relays to **every** visitor of that
-instance. Restrict its network access first. It does not authenticate visitors.
-See https://deadhop.run/docs/deploy-compose.md. Publish port 8080 on loopback
+It also serves `/relays.json` from the shared `/public` volume, so the page follows relay
+changes made in the dashboard. With Docker Compose, the `dashboard` service already does all
+this: see https://deadhop.run/docs/deploy-compose.md. Publish port 8080 on loopback
 (`127.0.0.1:8080:8080`) and put a TLS proxy in front of it.
 
 ## Option B: any static host
