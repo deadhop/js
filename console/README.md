@@ -4,9 +4,9 @@
 > small amounts: start small, with sums you can afford to lose. Known problems are in the
 > [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
 
-A standalone page for managing the network settings of a deadhop service: its
-relays, which keys use them, relay names, proxies, routing rules and I2P name
-registries. It uses the same network views as the dashboard
+A standalone page for managing the network settings of a deadhop service. These
+cover its relays, which keys use them, relay names, proxies, routing rules and
+I2P name registries. It uses the same network views as the dashboard
 (`@deadhop/network-ui`) and talks to the service only over Nostr, through the
 service's administration key.
 

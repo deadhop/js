@@ -4,9 +4,9 @@
 > small amounts: start small, with sums you can afford to lose. Known problems are in the
 > [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
 
-Framework-agnostic client for a [deadhop](https://github.com/deadhop/server#readme) payment service: create
-on-chain bitcoin invoices over ContextVM (MCP over Nostr), follow them until they are
-paid, and render them. Works in browsers, Node 20+, Deno and Bun.
+Framework-agnostic client for a [deadhop](https://github.com/deadhop/server#readme) payment service. It creates
+on-chain bitcoin invoices over ContextVM (MCP over Nostr), follows them until they are
+paid, and renders them. It works in browsers, Node 20+, Deno and Bun.
 
 ```sh
 npm install @deadhop/client        # npm
@@ -45,7 +45,7 @@ const paid = (await deadhop.getInvoice(invoice.id)).status === 'confirmed';
 
 When the service asks for proof of work, the client mines it before sending each new
 invoice request. The built-in miner runs on the main thread and is slow on phones. For a
-page that creates invoices, [notemine](https://github.com/sandwichfarm/notemine) is much faster: it mines
+page that creates invoices, [notemine](https://github.com/sandwichfarm/notemine) is much faster. It mines
 in WebAssembly across several Web Workers.
 
 ```sh
@@ -70,11 +70,11 @@ it creates an invoice. The call then fails with `ApiError` code `capacity` (the 
 the usual "busy" one) and `error.challenge` holds the check. Anything malformed is ignored,
 leaving a plain `capacity`. The checkout handles it for you:
 
-- phase `challenge`: `state.challenge.puzzle` asks for typed characters, turning a picture
+- In phase `challenge`, `state.challenge.puzzle` asks for typed characters, turning a picture
   upright, picking the two odd tiles, or a count. `checkout.answer(value)` sends the answer;
   `checkout.another()` gets a new picture; `checkout.work()` lets the device do the work
   instead. A wrong answer brings a new check with `state.retry` set.
-- phase `working`: the device computes SHA-256 work on the check's token (in Web Workers,
+- In phase `working`, the device computes SHA-256 work on the check's token (in Web Workers,
   else on the main thread in slices), with `state.workProgress` from 0 to 1.
   `checkout.cancel()` goes back to the puzzle. A check without a puzzle goes straight here.
 
@@ -84,7 +84,7 @@ is not checked again. The components in `@deadhop/react`, `@deadhop/solid` and
 `check*` entries of `LABELS` are there for your own view. Pictures are painted pixel by
 pixel onto a `<canvas>` (colours from `--deadhop-check-0` to `-3`), never as markup or
 URLs. A page with a Content-Security-Policy needs `worker-src blob:` for the workers;
-without it the work runs on the main thread.
+without it the work falls back to the main thread.
 
 ## API
 
@@ -113,7 +113,7 @@ requests, and no other. Relays that never ask are used exactly as before.
 
 Components are in [`@deadhop/react`](https://www.npmjs.com/package/@deadhop/react),
 [`@deadhop/solid`](https://www.npmjs.com/package/@deadhop/solid) and
-[`@deadhop/svelte`](https://www.npmjs.com/package/@deadhop/svelte). Full guide:
+[`@deadhop/svelte`](https://www.npmjs.com/package/@deadhop/svelte). The full guide is
 [Integrate payments into your app](https://deadhop.run/docs/integrate.html), with guides for
 [plain JavaScript](https://deadhop.run/docs/integrate-javascript.html) and your
 [backend](https://deadhop.run/docs/integrate-backend.html).

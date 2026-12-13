@@ -63,7 +63,7 @@ Guides: [Add payments to your app](https://deadhop.run/docs/integrate.html), wit
 
 ## The dashboard and the console
 
-The dashboard is the service's web front: customers pay invoices there, and operators sign in
+The dashboard is the service's web front. Customers pay invoices there, and operators sign in
 with a Nostr key (a browser extension or a pasted secret key) to manage the service. It is a
 static page, so it can be hosted anywhere; it reads the service's key and relays from a
 `config.json` next to it ([Host the dashboard](https://deadhop.run/docs/dashboard.html)).
@@ -72,7 +72,7 @@ static page, so it can be hosted anywhere; it reads the service's key and relays
   <img alt="The operator's Invoices view: a list of drops with status, note, amount and time, filtered by Awaiting payment, Confirming, Paid and Expired, and the selected invoice's QR code and address" src="https://deadhop.run/shots/payments-invoices.webp" width="66%">
   <img alt="A paid invoice on a phone: 21,000 sats for coffee beans, received and confirmed" src="https://deadhop.run/shots/payments-paid-phone.webp" width="28%">
 </p>
-<p align="center"><sub>The operator's invoices, and a customer's paid invoice on a phone. Regtest, not a live shop.</sub></p>
+<p align="center"><sub>The operator's invoices, and a customer's paid invoice on a phone, both taken on regtest.</sub></p>
 
 The console is a standalone page for one part of that: a service's network settings (relays,
 proxies, routing rules), for a deadhop service or an lnaddr node or gateway. It signs in with
@@ -132,7 +132,7 @@ run `just clone` there (this repository lands in its `js/`), then `just up`, `ju
 └── package.json          the npm workspace
 ```
 
-`brand/` and `fixtures/` are copies: change the originals first (see the README in each).
+`brand/` and `fixtures/` are copies. Change the originals first (see the README in each).
 
 ## Release
 

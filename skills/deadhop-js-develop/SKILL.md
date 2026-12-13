@@ -32,7 +32,7 @@ just install    # npm ci, plus the Svelte 4 test project in packages/svelte/test
 
 ## The gates
 
-CI runs these three on every pull request; run them before you push:
+CI runs these three on every pull request. Run them before you push.
 
 ```sh
 just test       # unit tests of every package, the console and the dashboard, then the Svelte 4 runtime tests
@@ -40,17 +40,17 @@ just check      # tsc and svelte-check
 just packages   # pack, install into fresh React, Solid, Svelte 5 and Svelte 4 apps, build, publint, attw, JSR dry run
 ```
 
-For a quick loop, run one npm package: `npm test --workspace packages/client` (or
+For a quick loop, run one npm package with `npm test --workspace packages/client` (or
 `packages/react`, `console`, `dashboard`, …) and `npm run check --workspace <same>`.
 
 **Coverage is 100% and enforced.** Every unit-test target (client, react, solid, svelte,
 network-ui, console, dashboard) fails below 100% of statements, branches, functions and
 lines. Add tests with the code; do not lower a threshold or add an exclusion to get a change
-through. A component change usually needs the same test in every framework: the Svelte
+through. A component change usually needs the same test in every framework. The Svelte
 packages share scenarios in `packages/shared/test/`.
 
-Keep the packages free of side effects at import (no `window`, no connection until mount):
-server-side rendering and tree shaking depend on it, and `just packages` checks the latter.
+Keep the packages free of side effects at import (no `window`, no connection until mount).
+Server-side rendering and tree shaking depend on it, and `just packages` checks the latter.
 
 ## End-to-end tests
 
@@ -71,13 +71,13 @@ elsewhere, set `DEADHOP_WORKSPACE` to the directory that holds the stack's files
 console's lnaddr tests are skipped unless an lnaddr node build exists there
 (`lnaddr/target/…`) or `LNADDR_NODE_BIN` points at one.
 
-Flaky test: the "Payment seen, confirming" step in the component tests has failed on slow CI
+One test is flaky. The "Payment seen, confirming" step in the component tests has failed on slow CI
 runners. Rerun once; a second failure is real.
 
 ## Copies from other repositories
 
 Two directories are copies. Change the original first, get it merged there, then copy the files
-here in a pull request. Never edit only the copy: the two drift and the next sync overwrites
+here in a pull request. Never edit only the copy, because the two drift and the next sync overwrites
 your change.
 
 - `fixtures/` comes from [deadhop/server](https://github.com/deadhop/server):
@@ -100,15 +100,15 @@ scripts/set-version.sh X.Y.Z    # every manifest (npm and JSR) and the lockfile
 git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-A `v*` tag runs `.github/workflows/publish.yml`: tests, then npm and JSR in separate jobs with
+A `v*` tag runs `.github/workflows/publish.yml`, which tests, then publishes to npm and JSR in separate jobs with
 trusted publishing (no tokens in the repository). Versions already on a registry are skipped,
-so a failed run can be retried by hand from the Actions tab. Ask before tagging: a published
+so a failed run can be retried by hand from the Actions tab. Ask before tagging, because a published
 version cannot be taken back.
 
 ## Docs and pull requests
 
 - User-facing docs (integration guides, dashboard hosting) live in
-  [deadhop/site](https://github.com/deadhop/site), not here. A change to a package's API or
+  [deadhop/site](https://github.com/deadhop/site) rather than in this repository. A change to a package's API or
   behaviour needs a matching pull request there; the guides are
   https://deadhop.run/docs/integrate.md and the pages it links.
 - Keep `README.md` files in this repository in step with what they describe.
