@@ -28,35 +28,35 @@ const deadhop = createDeadhop({ serverPubkey: 'npub1…', relays: ['wss://relay.
 | `InvoiceForm` | Amount and note fields; creates the invoice and shows it |
 | `Invoice` | Shows an existing invoice by `id` (for example one your backend created) |
 
-Events: `onCreated`, `onDetected` (seen, not yet confirmed), `onPaid` (confirmed) and
-`onError`. **`onPaid` runs in the payer's browser: fulfil orders only after your backend
-has checked the invoice with `getInvoice(id)`.**
+The events are `onCreated`, `onDetected` (the payment has been seen and awaits
+confirmation), `onPaid` (confirmed) and `onError`. **`onPaid` runs in the payer's browser.
+Fulfil orders only after your backend has checked the invoice with `getInvoice(id)`.**
 
 The components need no inline styles or scripts (they run under a strict
 Content-Security-Policy; allow `wss:` in `connect-src`), show the memo as plain text,
-and render on the server without touching browser APIs. `styles.css` is optional: it
+and render on the server without touching browser APIs. `styles.css` is optional. It
 uses only `deadhop-` classes and CSS variables you can override.
 
-The client, the other frameworks and the service: [deadhop](https://github.com/deadhop/server#readme).
+For the client, the other frameworks and the service, see [deadhop](https://github.com/deadhop/server#readme).
 
-Guide: [React](https://deadhop.run/docs/integrate-react.html), and what every integration shares:
-[Integrate payments into your app](https://deadhop.run/docs/integrate.html).
+See the [React](https://deadhop.run/docs/integrate-react.html) guide, and
+[Integrate payments into your app](https://deadhop.run/docs/integrate.html) for what every integration shares.
 
 ## Spam checks
 
 While a service sees invoice spam, its [spam shield](https://deadhop.run/docs/configuration.html#spam-shield)
 may ask a payer for one quick check before it makes the invoice. The components show it in
-place of the invoice, driven by the checkout's `challenge` and `working` phases: a small
-picture puzzle (type the characters, turn a picture upright, pick the two odd tiles, or
-count), a new picture on request, or "let this device do the work" for those who cannot
-see it. A passed check shows the invoice straight away; a wrong answer brings a new picture.
+place of the invoice, driven by the checkout's `challenge` and `working` phases. The check
+is a small picture puzzle (type the characters, turn a picture upright, pick the two odd
+tiles, or count), with a new picture on request, or "let this device do the work" for those
+who cannot see it. A passed check shows the invoice straight away; a wrong answer brings a new picture.
 Operators are never checked.
 
 The pictures are painted onto a `<canvas>` in the colours of `--deadhop-check-0` to
 `--deadhop-check-3` (background, noise, secondary ink, ink; `styles.css` sets light and
 dark defaults), and the texts are the `check*` entries of `labels`. The device work runs
-in Web Workers: under a Content-Security-Policy allow `worker-src blob:`, or it runs on the
-main thread. For a view of your own, see *Spam checks* in
+in Web Workers. Under a Content-Security-Policy, allow `worker-src blob:`; otherwise the work
+runs on the main thread. For a view of your own, see *Spam checks* in
 [`@deadhop/client`](https://github.com/deadhop/js/tree/main/packages/client#spam-checks).
 
 ## License
