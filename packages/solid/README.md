@@ -1,5 +1,9 @@
 # @deadhop/solid
 
+> **Beta.** deadhop and this package are beta software, and there could be bugs. They have only been tested with
+> small amounts: start small, with sums you can afford to lose. Known problems are in the
+> [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
+
 `PayButton`, `InvoiceForm`, `Invoice` and the headless `useCheckout` for Solid 1.8 and
 later 1.x (SolidStart too), for taking on-chain bitcoin payments through a
 [deadhop](https://github.com/deadhop/server#readme) service.

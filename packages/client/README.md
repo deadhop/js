@@ -1,5 +1,9 @@
 # @deadhop/client
 
+> **Beta.** deadhop and this package are beta software, and there could be bugs. They have only been tested with
+> small amounts: start small, with sums you can afford to lose. Known problems are in the
+> [open issues](https://github.com/deadhop/js/issues); please report anything else you find.
+
 Framework-agnostic client for a [deadhop](https://github.com/deadhop/server#readme) payment service: create
 on-chain bitcoin invoices over ContextVM (MCP over Nostr), follow them until they are
 paid, and render them. Works in browsers, Node 20+, Deno and Bun.
