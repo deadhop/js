@@ -188,7 +188,7 @@ describe('formats', () => {
 
   it('write each target the way it reads values', () => {
     expect(render(pairs, 'env')).toBe(`# deadhop settings, made by the setup page\nDEADHOP_RELAYS=wss://a,wss://b\nDEADHOP_NAME="Bob's \\"shop\\" \\\\ 1"\n`);
-    expect(render(pairs, 'coolify')).toBe(`DEADHOP_RELAYS=wss://a,wss://b\nDEADHOP_NAME=Bob's "shop" \\ 1\n`);
+    expect(render(pairs, 'raw')).toBe(`DEADHOP_RELAYS=wss://a,wss://b\nDEADHOP_NAME=Bob's "shop" \\ 1\n`);
     expect(render(pairs, 'compose')).toBe(
       `services:\n  deadhop:\n    environment:\n      DEADHOP_RELAYS: "wss://a,wss://b"\n      DEADHOP_NAME: "Bob's \\"shop\\" \\\\ 1"\n`,
     );

@@ -3,10 +3,8 @@
 # (published by the deadhop container to /public/server.pubkey, or given as
 # DEADHOP_SERVER_PUBKEY), the administration key operators sign in through
 # (/public/admin.pubkey, or DEADHOP_ADMIN_PUBKEY) and the relays the page
-# connects through (DEADHOP_DASHBOARD_RELAYS, else DEADHOP_RELAYS; the
-# administration key's own: DEADHOP_DASHBOARD_ADMIN_RELAYS). Refuses to start
-# on bad input.
-set -eu
+# connects through. Only pass addresses approved for this site's audience.
+set -efu
 fail() { echo "deadhop-dashboard: $*" >&2; exit 1; }
 
 key="${DEADHOP_SERVER_PUBKEY:-}"
@@ -38,16 +36,23 @@ relay_json() {
   for r in $1; do
     r="$(printf '%s' "$r" | tr -d ' \t\r\n')"
     [ -n "$r" ] || continue
-    printf '%s' "$r" | grep -Eq '^wss?://[A-Za-z0-9._~:/?#@!$&()*+;=%-]+$' || fail "relay '$r' is not a ws:// or wss:// url"
-    case "$r" in *'"'*|*'\'*) fail "relay '$r' contains quotes" ;; esac
+    printf '%s' "$r" | grep -Eq '^wss?://[][A-Za-z0-9._~:/?#@!$&()*+;=%-]+$' || fail "invalid dashboard relay URL"
+    case "$r" in *@*|*'?'*|*'#'*) fail "remove user info, queries and fragments from dashboard relays" ;; esac
     out="${out:+$out,}\"$r\""
   done
   IFS="$old_ifs"
   printf '%s' "$out"
 }
-json="$(relay_json "${DEADHOP_DASHBOARD_RELAYS:-${DEADHOP_RELAYS:-}}")"
-[ -n "$json" ] || fail "set DEADHOP_RELAYS (or DEADHOP_DASHBOARD_RELAYS)"
-admin_json="$(relay_json "${DEADHOP_DASHBOARD_ADMIN_RELAYS:-}")"
+# Never inherit the service list. Even a secure WebSocket may be private.
+json="$(relay_json "${DEADHOP_DASHBOARD_RELAYS:-}")"
+[ -n "$json" ] || fail "set DEADHOP_DASHBOARD_RELAYS to the list this page may publish"
+admin_json=""
+case "${DEADHOP_DASHBOARD_OPERATOR_ONLY:-false}" in
+  true) admin_json="$(relay_json "${DEADHOP_DASHBOARD_ADMIN_RELAYS:-}")" ;;
+  false) [ -z "${DEADHOP_DASHBOARD_ADMIN_RELAYS:-}" ] ||
+    fail "admin relays require a separate access-controlled dashboard with DEADHOP_DASHBOARD_OPERATOR_ONLY=true" ;;
+  *) fail "DEADHOP_DASHBOARD_OPERATOR_ONLY must be true or false" ;;
+esac
 
 # Set by a node platform's package (Umbrel, StartOS): the setup page then
 # speaks of that platform's settings form instead of a .env file.
