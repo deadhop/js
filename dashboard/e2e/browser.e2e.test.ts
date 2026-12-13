@@ -10,7 +10,7 @@ import { preview, type PreviewServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// This repository, and the deadhop workspace around it (the regtest stack,
+// This repository, and the stack directory containing it (the regtest stack,
 // data/dev and the server and lnaddr builds): set DEADHOP_WORKSPACE when it is elsewhere.
 const js = resolve(here, '../..');
 const root = process.env.DEADHOP_WORKSPACE ?? resolve(js, '..');

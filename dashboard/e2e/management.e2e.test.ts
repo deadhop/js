@@ -12,7 +12,7 @@ import { adminTarget, loadConfig } from '../src/lib/config';
 import { localSigner } from '@deadhop/client';
 import type { Config } from '../src/lib/schemas';
 
-// This repository, and the deadhop workspace around it (the regtest stack,
+// This repository, and the stack directory containing it (the regtest stack,
 // data/dev and the server and lnaddr builds): set DEADHOP_WORKSPACE when it is elsewhere.
 const js = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const root = process.env.DEADHOP_WORKSPACE ?? resolve(js, '..');

@@ -15,7 +15,7 @@ import { connect, type Session } from '../src/lib/api';
 import { NetworkHealthSchema, NetworkViewSchema } from '../src/lib/schemas';
 
 const RELAY = 'ws://127.0.0.1:7777';
-// This repository, and the deadhop workspace around it (the regtest stack,
+// This repository, and the stack directory containing it (the regtest stack,
 // data/dev and the server and lnaddr builds): set DEADHOP_WORKSPACE when it is elsewhere.
 const js = resolve(import.meta.dirname, '../..');
 const root = process.env.DEADHOP_WORKSPACE ?? resolve(js, '..');
