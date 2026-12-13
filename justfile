@@ -31,3 +31,7 @@ e2e:
 # Build the dashboard and serve the production build at http://127.0.0.1:4173
 dashboard:
     cd dashboard && npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+
+# The prose gate CI runs (needs qc: cargo install --locked --git https://github.com/deadhop/qc --tag v0.1.0)
+prose:
+    qc prose
