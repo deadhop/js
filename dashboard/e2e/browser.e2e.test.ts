@@ -46,7 +46,9 @@ describe.skipIf(!existsSync(chrome))('dashboard in a real browser', () => {
     const page = await browser.newPage();
     page.on('pageerror', (e) => problems.push(`pageerror: ${(e as Error).message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+      // The dashboard's policy (script-src 'self') forbids Blob workers, so a guest's
+      // proof of work runs on the main thread: the browser's refusal is expected.
+      if (m.type() === 'error' && !/Creating a worker from 'blob:.*Content Security Policy/s.test(m.text())) problems.push(`console: ${m.text()}`);
     });
     await page.goto(url);
     return page;

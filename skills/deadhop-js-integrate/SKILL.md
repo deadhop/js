@@ -31,8 +31,8 @@ This is the one design decision that changes the code. Ask it explicitly.
 1. **The browser creates them (public invoicing).** The service must allow it:
    `DEADHOP_PUBLIC_INVOICING=true`, or *Public invoicing* in the dashboard's settings. The
    browser signs with a throwaway in-memory key (no Nostr account, no extension prompt) and
-   mines a proof of work before each invoice (`DEADHOP_POW_BITS`, 20 bits by default; several
-   seconds on a phone). Good for tips, donations, fixed-price items, pages without a back end.
+   mines a proof of work before each invoice (`DEADHOP_POW_BITS`, 20 bits by default; under
+   a second on a laptop, longer on a phone). Good for tips, donations, fixed-price items, pages without a back end.
    Use `PayButton` or `InvoiceForm`.
 2. **The back end creates them (operator key).** The server holds an operator key, makes the
    invoice, and sends only its id to the page, which shows it with `Invoice`. The key's public
@@ -71,8 +71,8 @@ export const deadhop = createDeadhop({
 
 Create it at module level, once per page or process, and pass it to every component as
 `client`. It connects on first use and keeps one connection. Other options it takes:
-`signer` (back end: `secretKeySigner(nsec)`), `miner` (faster proof of work with
-`notemineMiner()` from `@deadhop/client/notemine`), `timeoutMs`, `mining`, `clientName`,
+`signer` (back end: `secretKeySigner(nsec)`), `miner` (replaces the built-in
+proof-of-work miner, which already uses Web Workers), `timeoutMs`, `mining`, `clientName`,
 `onActivity`.
 
 ## 5. Render a component
@@ -117,8 +117,9 @@ const paid = invoice.status === 'confirmed' && invoice.amount_sat === order.amou
 
 ## 7. Page security
 
-- If the page has a Content-Security-Policy, `connect-src` must allow `wss:` (the relays). With
-  `notemineMiner()`, it also needs `worker-src blob:` and `script-src 'wasm-unsafe-eval'`.
+- If the page has a Content-Security-Policy, `connect-src` must allow `wss:` (the relays). A
+  page that creates invoices also needs `worker-src blob:`, or mining falls back to the main
+  thread and takes several times longer.
 - Importing a component opens nothing; it connects when it mounts, so server-side rendering
   works.
 
@@ -127,7 +128,8 @@ const paid = invoice.status === 'confirmed' && invoice.amount_sat === order.amou
 1. The page renders the button or form; on click it shows *Preparing invoice…*, then a QR code
    and an address. An `onError` with code `unauthorized` usually means public invoicing is off
    (browser model) or the back-end key is not in `DEADHOP_ADMINS` (back-end model); `timeout`
-   means the service does not listen on the given relays.
+   means the service does not listen on the given relays. On `pow_timeout` the device was too
+   slow, so offer to try again.
 2. To test without real money, run a service on regtest
    (https://deadhop.run/docs/quickstart.md) and pay the invoice from its test wallet.
 3. Confirm the server-side check returns false while the invoice is `pending` or `detected`

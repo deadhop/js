@@ -5,7 +5,7 @@ import { EncryptionMode, GiftWrapMode, NostrClientTransport, type NostrSigner } 
 import type { z } from 'zod';
 import { authRelayPool } from './auth.ts';
 import { observedRelays, observedSigner, stepCounter, type ActivityListener } from './activity.ts';
-import { PowError, powSigner, type MineOptions, type Miner } from './pow.ts';
+import { PowError, PowTimeoutError, powSigner, type MineOptions, type Miner } from './pow.ts';
 import { ChallengeSchema, InfoSchema, InvoiceSchema, type Challenge, type ChallengeAnswer, type Invoice, type ServiceConfig, type ServiceInfo } from './schemas.ts';
 
 /** Why a call failed. The first eight come from the service itself. */
@@ -20,6 +20,7 @@ export type ErrorCode =
   | 'internal'
   | 'bad_response'
   | 'pow_failed'
+  | 'pow_timeout'
   | 'timeout'
   | 'network';
 
@@ -45,6 +46,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   internal: 'The service had an internal error.',
   bad_response: 'The service sent a response this app does not understand.',
   pow_failed: 'Could not compute the proof of work.',
+  pow_timeout: 'This device could not finish the proof of work in time. Try again.',
   network: 'Could not reach the service.',
   timeout: 'The service did not answer. It may be offline, still starting, or not listening on these relays.',
 };
@@ -87,6 +89,7 @@ function reasonOf(e: unknown): string | undefined {
 /** Map anything thrown by the transport or the service to an `ApiError`. */
 export function toApiError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
+  if (e instanceof PowTimeoutError) return new ApiError('pow_timeout');
   if (e instanceof PowError) return new ApiError('pow_failed', e.message);
   const code = (e as { data?: { code?: unknown } } | null)?.data?.code;
   if (code === 'invalid_params') return new ApiError('invalid_params', reasonOf(e));
@@ -184,12 +187,12 @@ export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 /** Options for `connect`. */
 export interface ConnectOptions {
-  /** Proof-of-work mining options (batch size, progress, time limit). */
+  /** Proof-of-work mining options (Web Workers, progress, time limit). */
   mining?: MineOptions;
   /**
-   * What computes the proof of work (default: the built-in miner, on the main
-   * thread). `notemineMiner()` from `@deadhop/client/notemine` is several times
-   * faster, using WebAssembly in Web Workers.
+   * What computes the proof of work (default: the built-in miner, in Web
+   * Workers where the page allows them). `notemineMiner()` from
+   * `@deadhop/client/notemine` mines with WebAssembly instead.
    */
   miner?: Miner;
   /** Give up connecting after this many milliseconds (default 20 s). */

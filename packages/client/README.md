@@ -41,12 +41,24 @@ const invoice = await deadhop.createInvoice({ amount_sat: 21000, memo: 'Order 42
 const paid = (await deadhop.getInvoice(invoice.id)).status === 'confirmed';
 ```
 
-## Faster proof of work
+## Proof of work
 
 When the service asks for proof of work, the client mines it before sending each new
-invoice request. The built-in miner runs on the main thread and is slow on phones. For a
-page that creates invoices, [notemine](https://github.com/sandwichfarm/notemine) is much faster. It mines
-in WebAssembly across several Web Workers.
+invoice request. The built-in miner uses Web Workers, one less than the device's cores and
+at most 8, and needs nothing installed, from npm or from JSR. At 21 bits it takes about half
+a second on a recent laptop. A phone takes longer.
+
+A page with a Content-Security-Policy must allow the workers with `worker-src blob:`. Without
+it, or where there are no Web Workers (Node, for one), the miner runs on the main thread.
+That is several times slower, and can run out of time on a phone.
+
+Mining stops after 25 seconds. The call then fails with `ApiError` code `pow_timeout`: this
+device was too slow this time, and trying again may work. Code `pow_failed` means the miner
+itself failed, or the service asks for more than 28 bits. The `mining` option sets the number
+of `workers`, the time limit (`maxMs`) and a progress callback (`onProgress`).
+
+The `miner` option takes another miner. `notemineMiner()` uses
+[notemine](https://github.com/sandwichfarm/notemine), which mines in WebAssembly:
 
 ```sh
 npm install @notemine/wrapper @notemine/core rxjs
@@ -58,10 +70,9 @@ import { notemineMiner } from '@deadhop/client/notemine';
 const deadhop = createDeadhop({ serverPubkey, relays, miner: notemineMiner() });
 ```
 
-Its code (about 500 KB) loads only when the first invoice needs work. A page with a
-Content-Security-Policy must allow `worker-src blob:` and `script-src 'wasm-unsafe-eval'`.
-Where notemine cannot run, the built-in miner takes over. npm only (not on JSR). See
-[Faster proof of work](https://deadhop.run/docs/integrate.html#faster-proof-of-work-notemine).
+Its code (about 500 KB) loads only when the first invoice needs work. It also needs
+`script-src 'wasm-unsafe-eval'` in the page's policy, and where it cannot run the built-in
+miner takes over. This adapter is npm only.
 
 ## Spam checks
 
@@ -101,7 +112,7 @@ without it the work falls back to the main thread.
 | `qrShape`, `formatBtc`, `formatSats`, `statusLabel`, `parseSats`, `LABELS` | Presentation helpers |
 | `@deadhop/client/schemas` | The strict zod schemas behind the validation |
 | `@deadhop/client/notemine` | `notemineMiner()`: proof of work with notemine (npm only, optional peer dependency) |
-| `mine`, `checkWork`, `Miner` | The built-in miner, the check every miner's result passes, and the type to write your own |
+| `mine`, `checkWork`, `Miner` | The built-in miner (in Web Workers), the check every miner's result passes, and the type to write your own |
 
 Every response from the service is validated against a strict schema: unexpected fields,
 a payment URI that doesn't match the address and amount, or an answer about another

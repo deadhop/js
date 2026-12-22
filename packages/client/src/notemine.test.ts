@@ -128,7 +128,7 @@ describe('notemineMiner', () => {
       t += 20_000;
       throw new Error('slower');
     };
-    await expect(notemineMiner({ load: slower })(PUBKEY, template(), 20, { now: () => t++, maxMs: 15_000, batch: 1 })).rejects.toThrow('took too long');
+    await expect(notemineMiner({ load: slower })(PUBKEY, template(), 20, { now: () => t++, maxMs: 15_000, batch: 1, workers: 0 })).rejects.toThrow('took too long');
   });
 
   it('with fallback: false, a failure is an error', async () => {

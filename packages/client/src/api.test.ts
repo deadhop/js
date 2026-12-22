@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplesauceRelayPool, PrivateKeySigner } from '@contextvm/sdk';
 import { ApiError, PayApi, connect, toApiError, withTimeout } from './api.ts';
-import { CTXVM_KIND, PowError } from './pow.ts';
+import { CTXVM_KIND, PowError, PowTimeoutError } from './pow.ts';
 import { InvoiceSchema } from './schemas.ts';
 import { PUBKEY, info, invoice, toolResult } from './test-helpers.ts';
 import { CHALLENGE_TOKEN, capacityError, challenge } from '../../shared/test/challenge.ts';
@@ -108,6 +108,11 @@ describe('PayApi', () => {
     await expect(thrown(new PowError('too slow'))).rejects.toMatchObject({
       code: 'pow_failed',
       message: 'Could not compute the proof of work. (too slow)',
+    });
+    // Too slow a device is told apart from a miner that does not work.
+    await expect(thrown(new PowTimeoutError())).rejects.toMatchObject({
+      code: 'pow_timeout',
+      message: 'This device could not finish the proof of work in time. Try again.',
     });
   });
 });

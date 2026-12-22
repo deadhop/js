@@ -3,8 +3,9 @@
 // `ApiError.challenge` and the checkout's `challenge` and `working` phases.
 import { sha256 } from '@noble/hashes/sha2.js';
 import { decodeBase64 } from './base64.ts';
-import { MAX_POW_BITS, PowError } from './pow.ts';
+import { MAX_POW_BITS, PowError, zeroBits } from './pow.ts';
 import { TOKEN_BYTES, type Bitmap, type PuzzleKind } from './schemas.ts';
+import { SHA256_SOURCE, aborted, defaultWorkers, runWorkers } from './workers.ts';
 
 /** Options for `solveWork`. */
 export interface SolveOptions {
@@ -19,16 +20,6 @@ export interface SolveOptions {
   workers?: number;
 }
 
-/** Leading zero bits of a hash. */
-function zeroBits(hash: Uint8Array): number {
-  let bits = 0;
-  for (const byte of hash) {
-    bits += Math.clz32(byte) - 24;
-    if (byte !== 0) break;
-  }
-  return bits;
-}
-
 /** The nonce as the service reads it: 8 bytes, big-endian. */
 function nonceBytes(n: number): Uint8Array {
   const out = new Uint8Array(8);
@@ -41,10 +32,6 @@ function nonceBytes(n: number): Uint8Array {
 /** Whether `nonce` is `bits` of work on `token` (the service's own check). */
 export function workOk(token: Uint8Array, nonce: number, bits: number): boolean {
   return zeroBits(sha256.create().update(token).update(nonceBytes(nonce)).digest()) >= bits;
-}
-
-function aborted(signal: AbortSignal): unknown {
-  return signal.reason instanceof Error ? signal.reason : new DOMException('The work was stopped.', 'AbortError');
 }
 
 /** Hashes between progress reports and, on the main thread, between yields. */
@@ -64,55 +51,16 @@ async function onMainThread(token: Uint8Array, bits: number, opts: SolveOptions)
 }
 
 /**
- * The Web Worker's code, as text: a Blob URL worker cannot import modules, so
- * it carries its own SHA-256. The token is 108 bytes and the nonce 8, so the
+ * The Web Worker's code, as text. The token is 108 bytes and the nonce 8, so the
  * message is two blocks and only the second changes: the first is compressed
  * once. Worker `i` of `step` tries nonces i, i + step, i + 2·step, ...
  * Every result is checked again with @noble/hashes before it is used.
  */
-export const WORKER_SOURCE: string = `"use strict";
-var K = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-]);
-var IV = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
-var W = new Uint32Array(64);
-function compress(state, block, out) {
-  var i, x, y, s0, s1, t1, t2;
-  for (i = 0; i < 16; i++) W[i] = block[i];
-  for (i = 16; i < 64; i++) {
-    x = W[i - 15];
-    y = W[i - 2];
-    s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
-    s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
-    W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
-  }
-  var a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
-  for (i = 0; i < 64; i++) {
-    s1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-    t1 = (h + s1 + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
-    s0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-    t2 = (s0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-    h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-  }
-  out[0] = state[0] + a; out[1] = state[1] + b; out[2] = state[2] + c; out[3] = state[3] + d;
-  out[4] = state[4] + e; out[5] = state[5] + f; out[6] = state[6] + g; out[7] = state[7] + h;
-}
-function words(bytes) {
-  var w = new Uint32Array(16);
-  for (var i = 0; i < 16; i++) w[i] = (bytes[i * 4] << 24) | (bytes[i * 4 + 1] << 16) | (bytes[i * 4 + 2] << 8) | bytes[i * 4 + 3];
-  return w;
-}
-self.onmessage = function (event) {
+export const WORKER_SOURCE: string = `${SHA256_SOURCE}self.onmessage = function (event) {
   var m = event.data, token = m.token;
-  var mid = new Uint32Array(8);
-  compress(IV, words(token.subarray(0, 64)), mid);
+  var mid = new Uint32Array(8), w = new Uint32Array(64);
+  expand(words(token.subarray(0, 64)), w);
+  rounds(IV, w, mid);
   var tail = new Uint8Array(64);
   tail.set(token.subarray(64, 108));
   tail[52] = 0x80;
@@ -122,7 +70,8 @@ self.onmessage = function (event) {
   for (var n = m.start; ; n += m.step) {
     block[11] = Math.floor(n / 4294967296);
     block[12] = n % 4294967296;
-    compress(mid, block, out);
+    expand(block, w);
+    rounds(mid, w, out);
     count++;
     zeros = 0;
     for (i = 0; i < 8; i++) {
@@ -135,68 +84,17 @@ self.onmessage = function (event) {
 };
 `;
 
-/** The part of a Web Worker used here. */
-interface WorkerLike {
-  onmessage: ((event: { data: { hashes: number; found?: number } }) => void) | null;
-  onerror: ((event: { preventDefault(): void }) => void) | null;
-  postMessage(message: unknown): void;
-  terminate(): void;
-}
-
-function defaultWorkers(): number {
-  const cores = globalThis.navigator?.hardwareConcurrency || 2;
-  return Math.max(1, Math.min(8, cores - 1));
-}
-
 /** Work in `count` Web Workers, or null when they cannot be started here. */
 function inWorkers(token: Uint8Array, bits: number, count: number, opts: SolveOptions): Promise<string> | null {
-  const Worker = (globalThis as { Worker?: new (url: string) => WorkerLike }).Worker;
-  if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL.createObjectURL !== 'function') return null;
-  let url = '';
-  const workers: WorkerLike[] = [];
-  try {
-    url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
-    for (let i = 0; i < count; i++) workers.push(new Worker(url));
-  } catch {
-    // A Content-Security-Policy without `worker-src blob:`, for one.
-    for (const w of workers) w.terminate();
-    if (url) URL.revokeObjectURL(url);
-    return null;
-  }
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    let total = 0;
-    const signal = opts.signal;
-    const stop = () => {
-      settled = true;
-      for (const w of workers) w.terminate();
-      URL.revokeObjectURL(url);
-      signal?.removeEventListener('abort', onAbort);
-    };
-    const onAbort = () => {
-      stop();
-      reject(aborted(signal as AbortSignal));
-    };
-    signal?.addEventListener('abort', onAbort);
-    workers.forEach((w, i) => {
-      w.onmessage = ({ data }) => {
-        if (settled) return;
-        total += data.hashes;
-        opts.onProgress?.(total);
-        if (data.found === undefined) return;
-        stop();
-        if (workOk(token, data.found, bits)) resolve(data.found.toString(16));
-        else reject(new PowError('A worker returned work that does not check out.'));
-      };
-      // A worker that cannot load (a policy that blocks it, for one): do the work here instead.
-      w.onerror = (event) => {
-        if (settled) return;
-        event.preventDefault();
-        stop();
-        onMainThread(token, bits, opts).then(resolve, reject);
-      };
-      w.postMessage({ token, start: i, step: count, bits, every: SLICE });
-    });
+  const messages = Array.from({ length: count }, (_, start) => ({ token, start, step: count, bits, every: SLICE }));
+  return runWorkers(WORKER_SOURCE, messages, {
+    onProgress: opts.onProgress,
+    signal: opts.signal,
+    finish: (_, nonce) => {
+      if (!workOk(token, nonce, bits)) throw new PowError('A worker returned work that does not check out.');
+      return nonce.toString(16);
+    },
+    fallback: () => onMainThread(token, bits, opts),
   });
 }
 
