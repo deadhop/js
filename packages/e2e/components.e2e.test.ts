@@ -67,6 +67,12 @@ describe.skipIf(!existsSync(chrome))('components in a real browser', () => {
     await new Promise((done) => server?.close(() => done(undefined)));
   });
 
+  /**
+   * The framework pages forbid Blob workers (script-src 'self'), so the proof of
+   * work runs on the main thread instead: the browser's refusal is expected.
+   */
+  const refusedWorker = (text: string) => /Creating a worker from 'blob:.*Content Security Policy/s.test(text);
+
   /** Open `path`, pay its PayButton's invoice and wait until it is confirmed. */
   async function payThrough(path: string, memo: string): Promise<{ page: Page; problems: string[] }> {
     const page: Page = await browser.newPage();
@@ -101,7 +107,7 @@ describe.skipIf(!existsSync(chrome))('components in a real browser', () => {
   for (const fw of ['react', 'solid', 'svelte5', 'svelte4']) {
     it(`${fw}: PayButton takes a payment from click to paid`, async () => {
       const { page, problems } = await payThrough(`${fw}/`, `browser e2e (${fw})`);
-      expect(problems).toEqual([]);
+      expect(problems.filter((p) => !refusedWorker(p))).toEqual([]);
       await page.close();
     });
   }
@@ -155,9 +161,7 @@ describe.skipIf(!existsSync(chrome))('components in a real browser', () => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${(e as Error).message}`));
     page.on('console', (m) => {
-      // These pages forbid Blob workers (script-src 'self'), so the work
-      // runs on the main thread instead: the browser's refusal is expected.
-      if (m.type() === 'error' && !/Creating a worker from 'blob:.*Content Security Policy/s.test(m.text())) problems.push(`console: ${m.text()}`);
+      if (m.type() === 'error' && !refusedWorker(m.text())) problems.push(`console: ${m.text()}`);
     });
     await page.goto(`${base}/${fw}/`);
     // The widgets follow the host page's color-scheme (light-dark()); a dark

@@ -1,7 +1,7 @@
 /**
- * Faster proof of work with notemine (https://github.com/sandwichfarm/notemine):
- * WebAssembly in several Web Workers instead of the built-in miner on the main
- * thread. Opt in by passing the miner to `createDeadhop`:
+ * Proof of work with notemine (https://github.com/sandwichfarm/notemine):
+ * WebAssembly in several Web Workers, where the built-in miner's workers use
+ * plain JavaScript. Opt in by passing the miner to `createDeadhop`:
  *
  * ```ts
  * import { createDeadhop } from '@deadhop/client';
@@ -17,7 +17,8 @@
  *
  * @module
  */
-import { checkWork, mine, PowError, type MineOptions, type Miner, type UnsignedEvent } from './pow.ts';
+import { checkWork, mine, PowError, PowTimeoutError, type MineOptions, type Miner, type UnsignedEvent } from './pow.ts';
+import { defaultWorkers } from './workers.ts';
 
 interface Subscribable<T> {
   subscribe(next: (value: T) => void): { unsubscribe(): void };
@@ -60,14 +61,6 @@ export interface NotemineMinerOptions {
   load?: () => Promise<{ Notemine: NotemineClass }>;
 }
 
-/** Raised (internally) when mining ran out of time, which a fallback would not fix. */
-class OutOfTime extends PowError {}
-
-function defaultWorkers(): number {
-  const cores = globalThis.navigator?.hardwareConcurrency || 2;
-  return Math.max(1, Math.min(8, cores - 1));
-}
-
 const loadNotemine = (): Promise<{ Notemine: NotemineClass }> =>
   import('@notemine/wrapper') as unknown as Promise<{ Notemine: NotemineClass }>;
 
@@ -92,7 +85,7 @@ function run(Notemine: NotemineClass, settings: NotemineSettings, ms: number): P
       miner.cancel();
       settle(() => reject(e));
     };
-    timer = setTimeout(() => fail(new OutOfTime('Proof of work took too long on this device. Try again.')), ms);
+    timer = setTimeout(() => fail(new PowTimeoutError()), ms);
     subs.push(
       miner.success$.subscribe(({ result }) => {
         if (!result) return fail(new PowError('notemine finished without a result.'));
@@ -131,7 +124,8 @@ export function notemineMiner(options: NotemineMinerOptions = {}): Miner {
       checkWork(pubkey, ev, mined, bits, Math.floor(now() / 1000));
       return mined;
     } catch (e) {
-      if (e instanceof OutOfTime) throw new PowError(e.message);
+      // Out of time: a fallback would not have any left either.
+      if (e instanceof PowTimeoutError) throw e;
       broken = true;
       if (fallback === false) throw e instanceof PowError ? e : new PowError(`notemine failed: ${String(e)}`);
       return fallback(pubkey, ev, bits, { ...opts, maxMs: Math.max(0, budget - (now() - started)) });

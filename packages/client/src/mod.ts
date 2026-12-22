@@ -72,7 +72,7 @@ export {
 export { observedRelays, observedSigner, stepCounter, type ActivityEvent, type ActivityListener, type ActivityStep } from './activity.ts';
 export { localSigner, nip07Signer, parseSecret, once, type Nip07 } from './signer.ts';
 export { guestSigner, secretKeySigner } from './signers.ts';
-export { mine, needsWork, powSigner, checkWork, PowError, MAX_POW_BITS, CTXVM_KIND, type MineOptions, type Miner, type UnsignedEvent } from './pow.ts';
+export { mine, needsWork, powSigner, checkWork, PowError, PowTimeoutError, MAX_POW_BITS, CTXVM_KIND, type MineOptions, type Miner, type UnsignedEvent } from './pow.ts';
 export { qrShape, type QrShape } from './qr.ts';
 export { formatBtc, formatSats, receivedSummary, statusLabel, timeLeft } from './format.ts';
 export {
